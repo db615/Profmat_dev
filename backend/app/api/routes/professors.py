@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import func, or_, select
 
 from app.api.dependencies import DatabaseDep
+from app.api.routes.common import professor_detail
 from app.models import (
     Country,
     CourseProgram,
@@ -43,18 +44,6 @@ def _require_professor(session, professor_id: UUID) -> Professor:
     if professor is None:
         raise HTTPException(status_code=404, detail="Professor not found")
     return professor
-
-
-def _detail(session, professor: Professor) -> ProfessorDetailRead:
-    university = session.get(University, professor.university_id)
-    department = (
-        session.get(Department, professor.department_id) if professor.department_id else None
-    )
-    return ProfessorDetailRead(
-        **ProfessorRead.model_validate(professor).model_dump(),
-        university=UniversityRead.model_validate(university),
-        department=DepartmentRead.model_validate(department) if department else None,
-    )
 
 
 def list_professors(
@@ -189,8 +178,8 @@ def search_suggestions(
     return suggestions
 
 
-def professor_detail(professor_id: UUID, session: DatabaseDep) -> ProfessorDetailRead:
-    return _detail(session, _require_professor(session, professor_id))
+def get_professor_detail(professor_id: UUID, session: DatabaseDep) -> ProfessorDetailRead:
+    return professor_detail(session, _require_professor(session, professor_id))
 
 
 def professor_research_interests(professor_id: UUID, session: DatabaseDep) -> list[str]:
@@ -255,7 +244,7 @@ router.add_api_route(
 )
 router.add_api_route(
     "/professors/{professor_id}",
-    professor_detail,
+    get_professor_detail,
     methods=["GET"],
     response_model=ProfessorDetailRead,
 )

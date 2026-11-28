@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     auth_requests_per_minute: int = Field(default=30, ge=1)
     crawler_database_url: str | None = None
     crawler_default_country: str = "US"
+    resume_matcher_url: str | None = None
 
     @model_validator(mode="after")
     def validate_browser_security(self) -> Self:

@@ -190,20 +190,25 @@ existing `X-CSRF-Protection: 1` browser header.
 | Home | `GET /home`, `/home/summary`, `/news`, `/advertisements` |
 | Discover | `GET /countries`, `/countries/{code}/visas`, `/universities`, `/universities/{id}`, `/universities/{id}/programs`, `/universities/{id}/departments`, `/universities/{id}/professors`, `/universities/{id}/funding` |
 | Professors | `GET /professors` (`q`, `university_id`, `department_id`, `country_code`, `sort`, `limit`, `offset`), `/professors/filters`, `/professors/search-suggestions`, `/professors/{id}`, `/{id}/research-interests`, `/{id}/publications`, `/{id}/opportunities`, `/{id}/related-professors` |
-| Student profile | `GET/PUT /me/academic-profile`, `GET/PUT /me/research-profile`, `GET/POST /me/cvs`, `GET/POST /me/preferences`, `DELETE /me/preferences/{id}`, `GET /me/completeness` |
-| Matching | `POST /matches/generate`, `GET /matches` |
-| Applications | `GET/POST /applications`, `PATCH /applications/{id}/stage`, `POST /applications/{id}/documents` |
-| Professor contact | `GET/POST /outreach`, `PATCH /outreach/{id}/stage`, `POST /outreach/{id}/emails` |
-| Tasks | `GET/POST /checklists`, `POST /checklists/{id}/items`, `PATCH /checklists/{id}/items/{item_id}/complete` |
+| Student profile | `GET/PUT /me/academic-profile`, `GET/PUT /me/research-profile`, `GET/POST /me/cvs`, `GET/POST /me/preferences`, `DELETE /me/preferences/{id}`, `GET /me/completeness`; degrees, test scores, research experiences and publications CRUD under `/me/degrees`, `/me/test-scores`, `/me/research-experiences`, `/me/publications` |
+| Matching | `GET/POST /me/matches/professors`, `POST /me/matches/professors/refresh`, `GET/POST /me/matches/universities`, `POST /me/matches/universities/refresh`, `GET /professors/{id}/match-details`; legacy `GET /matches`, `POST /matches/generate` |
+| Applications | `GET/POST /applications`, `GET/PATCH /applications/{id}`, `POST /applications/{id}/archive`, `GET /applications/{id}/history`, notes CRUD (`/notes`, `/notes/{note_id}`), `GET /applications/{id}/checklist`, documents list/get/delete (`/documents`, `/documents/{document_id}`) |
+| Professor contact | `GET/POST /outreach`, `GET/PATCH/DELETE /outreach/{id}`, `PATCH /outreach/{id}/stage`, `GET /outreach/{id}/history`, emails list/add/update/delete (`/emails`, `/emails/{email_id}`), `GET /outreach/{id}/checklist` |
+| Tasks | `GET/POST /checklists`, `GET/PATCH/DELETE /checklists/{id}`, items list/add/update/delete (`/items`, `/items/{item_id}`), `PATCH /checklists/{id}/items/{item_id}/complete` |
 
 `GET /professors` returns `{ items, total, limit, offset }`; each item includes nested
 `university` and `department`. Publications are not stored yet, so
 `/professors/{id}/publications` returns an empty list as a documented seam.
 `GET /me/completeness` scores six profile checks.
 
-`POST /matches/generate` deliberately uses a small deterministic country-preference
-score (`basic-v1`) so the UI can be built now; it is the seam where an AI matching
-service can later be introduced.
+Matching is delegated to `app.services.matching`. `LocalMatcher` (`local-v1`) is a
+deterministic keyword scorer over research areas, department/university context and
+preferred countries; it persists `MatchResult` rows with exactly one target foreign
+key. Setting `RESUME_MATCHER_URL` switches to `RemoteMatcher` (`resume-matcher-v1`)
+without changing routes. `POST /me/matches/professors/refresh` (and the university
+equivalent) replaces only that kind of match, so professor and university results
+coexist. `GET /professors/{id}/match-details` returns the persisted match when one
+exists and otherwise computes a live score without persisting it.
 
 ### Crawler ETL
 

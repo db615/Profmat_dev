@@ -62,7 +62,7 @@ def test_professor_matches_use_single_fk(seeded, client):
             if match[field]
         ]
         assert len(populated) == 1
-        assert match["algorithm_version"] == "basic-v1"
+        assert match["algorithm_version"] == "local-v1"
     assert matches[0]["match_score"] >= matches[-1]["match_score"]
 
     listed = client.get("/api/v1/matches", headers=headers)

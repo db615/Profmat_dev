@@ -36,6 +36,49 @@ class ResearchProfileRead(ORMBase):
     preferred_degree: str | None = None
 
 
+class AcademicDegreeRead(ORMBase):
+    id: UUID
+    user_id: UUID
+    degree_level: str
+    field_of_study: str | None = None
+    institution: str | None = None
+    start_year: int | None = None
+    end_year: int | None = None
+    gpa: str | None = None
+    is_current: bool
+
+
+class TestScoreRead(ORMBase):
+    id: UUID
+    user_id: UUID
+    test_type: str
+    score: str | None = None
+    test_date: date | None = None
+    notes: str | None = None
+
+
+class ResearchExperienceRead(ORMBase):
+    id: UUID
+    user_id: UUID
+    title: str
+    organization: str | None = None
+    description: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    is_current: bool
+
+
+class ResearchPublicationRead(ORMBase):
+    id: UUID
+    user_id: UUID
+    title: str
+    venue: str | None = None
+    year: int | None = None
+    url: str | None = None
+    doi: str | None = None
+    status: str | None = None
+
+
 class CVRead(ORMBase):
     id: UUID
     user_id: UUID
@@ -166,6 +209,15 @@ class UniversityApplicationRead(ORMBase):
     submitted_at: datetime | None = None
     application_reference: str | None = None
     decision: str | None = None
+    archived_at: datetime | None = None
+
+
+class ApplicationNoteRead(ORMBase):
+    id: UUID
+    university_application_id: UUID
+    body: str
+    created_at: datetime
+    updated_at: datetime
 
 
 class ApplicationDocumentRead(ORMBase):
@@ -216,6 +268,10 @@ class ChecklistItemRead(ORMBase):
     notes: str | None = None
 
 
+class ChecklistWithItemsRead(ChecklistRead):
+    items: list[ChecklistItemRead] = []
+
+
 class AIApplicationStrategyRead(ORMBase):
     id: UUID
     user_id: UUID
@@ -258,6 +314,38 @@ class UniversityAdvertisementRead(ORMBase):
 class ProfessorDetailRead(ProfessorRead):
     university: UniversityRead
     department: DepartmentRead | None = None
+
+
+class ProfessorMatchRead(BaseModel):
+    id: UUID
+    professor_id: UUID
+    professor: ProfessorDetailRead
+    match_score: float | None = None
+    explanation: str | None = None
+    status: str | None = None
+    algorithm_version: str | None = None
+    generated_at: datetime
+
+
+class UniversityMatchRead(BaseModel):
+    id: UUID
+    university_id: UUID
+    university: UniversityRead
+    match_score: float | None = None
+    explanation: str | None = None
+    status: str | None = None
+    algorithm_version: str | None = None
+    generated_at: datetime
+
+
+class ProfessorMatchDetailsRead(BaseModel):
+    professor: ProfessorDetailRead
+    matched: bool
+    match_score: float | None = None
+    explanation: str | None = None
+    status: str | None = None
+    algorithm_version: str
+    generated_at: datetime | None = None
 
 
 class ProfessorPage(BaseModel):

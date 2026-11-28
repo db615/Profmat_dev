@@ -77,6 +77,7 @@ def init_dev(root: Path, db_port: int, api_port: int) -> None:
         "AUTH_REQUESTS_PER_MINUTE": "30",
         "CRAWLER_DATABASE_URL": "",
         "CRAWLER_DEFAULT_COUNTRY": "US",
+        "RESUME_MATCHER_URL": "",
     }
     write_private_file(
         env_path, "".join(f"{key}={value}\n" for key, value in values.items()).encode()

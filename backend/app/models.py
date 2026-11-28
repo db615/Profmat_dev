@@ -82,6 +82,57 @@ class ResearchProfile(Base):
     preferred_degree: Mapped[str | None] = mapped_column(String(100))
 
 
+class AcademicDegree(Base):
+    __tablename__ = "academic_degrees"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    degree_level: Mapped[str] = mapped_column(String(100))
+    field_of_study: Mapped[str | None] = mapped_column(String(200))
+    institution: Mapped[str | None] = mapped_column(String(300))
+    start_year: Mapped[int | None] = mapped_column(Integer)
+    end_year: Mapped[int | None] = mapped_column(Integer)
+    gpa: Mapped[str | None] = mapped_column(String(50))
+    is_current: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class TestScore(Base):
+    __tablename__ = "test_scores"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    test_type: Mapped[str] = mapped_column(String(50))
+    score: Mapped[str | None] = mapped_column(String(50))
+    test_date: Mapped[date | None] = mapped_column()
+    notes: Mapped[str | None] = mapped_column(Text)
+
+
+class ResearchExperience(Base):
+    __tablename__ = "research_experiences"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    organization: Mapped[str | None] = mapped_column(String(300))
+    description: Mapped[str | None] = mapped_column(Text)
+    start_date: Mapped[date | None] = mapped_column()
+    end_date: Mapped[date | None] = mapped_column()
+    is_current: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class ResearchPublication(Base):
+    __tablename__ = "research_publications"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(500))
+    venue: Mapped[str | None] = mapped_column(String(300))
+    year: Mapped[int | None] = mapped_column(Integer)
+    url: Mapped[str | None] = mapped_column(String(1000))
+    doi: Mapped[str | None] = mapped_column(String(200))
+    status: Mapped[str | None] = mapped_column(String(50))
+
+
 class CV(Base):
     __tablename__ = "cvs"
 
@@ -288,6 +339,19 @@ class UniversityApplication(Base):
     submitted_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     application_reference: Mapped[str | None] = mapped_column(String(200))
     decision: Mapped[str | None] = mapped_column(String(100))
+    archived_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
+class ApplicationNote(Base):
+    __tablename__ = "application_notes"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    university_application_id: Mapped[UUID] = mapped_column(
+        ForeignKey("university_applications.id", ondelete="CASCADE"), index=True
+    )
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class ApplicationDocument(Base):

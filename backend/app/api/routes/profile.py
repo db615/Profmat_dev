@@ -1,5 +1,6 @@
-"""User profile and preferences."""
+"""User profile, preferences, degrees, test scores and research records."""
 
+from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, status
@@ -7,15 +8,28 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
 from app.api.dependencies import DatabaseDep, UserDep
-from app.api.routes.common import commit
+from app.api.routes.common import commit, get_owned
 from app.core.database import utcnow
-from app.models import CV, AcademicProfile, CountryPreference, ResearchProfile
+from app.models import (
+    CV,
+    AcademicDegree,
+    AcademicProfile,
+    CountryPreference,
+    ResearchExperience,
+    ResearchProfile,
+    ResearchPublication,
+    TestScore,
+)
 from app.schemas.profmat import (
+    AcademicDegreeRead,
     AcademicProfileRead,
     CountryPreferenceRead,
     CVRead,
     ProfileCompletenessRead,
+    ResearchExperienceRead,
     ResearchProfileRead,
+    ResearchPublicationRead,
+    TestScoreRead,
 )
 
 router = APIRouter(tags=["Profile"])
@@ -50,6 +64,76 @@ class CVInput(Payload):
 class PreferenceInput(Payload):
     country_code: str = Field(min_length=2, max_length=10)
     priority: int | None = Field(default=None, ge=1, le=100)
+
+
+class DegreeInput(Payload):
+    degree_level: str = Field(min_length=1, max_length=100)
+    field_of_study: str | None = Field(default=None, max_length=200)
+    institution: str | None = Field(default=None, max_length=300)
+    start_year: int | None = Field(default=None, ge=1900, le=2100)
+    end_year: int | None = Field(default=None, ge=1900, le=2100)
+    gpa: str | None = Field(default=None, max_length=50)
+    is_current: bool = False
+
+
+class DegreePatch(Payload):
+    degree_level: str | None = Field(default=None, min_length=1, max_length=100)
+    field_of_study: str | None = Field(default=None, max_length=200)
+    institution: str | None = Field(default=None, max_length=300)
+    start_year: int | None = Field(default=None, ge=1900, le=2100)
+    end_year: int | None = Field(default=None, ge=1900, le=2100)
+    gpa: str | None = Field(default=None, max_length=50)
+    is_current: bool | None = None
+
+
+class TestScoreInput(Payload):
+    test_type: str = Field(min_length=1, max_length=50)
+    score: str | None = Field(default=None, max_length=50)
+    test_date: date | None = None
+    notes: str | None = None
+
+
+class TestScorePatch(Payload):
+    test_type: str | None = Field(default=None, min_length=1, max_length=50)
+    score: str | None = Field(default=None, max_length=50)
+    test_date: date | None = None
+    notes: str | None = None
+
+
+class ResearchExperienceInput(Payload):
+    title: str = Field(min_length=1, max_length=300)
+    organization: str | None = Field(default=None, max_length=300)
+    description: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    is_current: bool = False
+
+
+class ResearchExperiencePatch(Payload):
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    organization: str | None = Field(default=None, max_length=300)
+    description: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    is_current: bool | None = None
+
+
+class PublicationInput(Payload):
+    title: str = Field(min_length=1, max_length=500)
+    venue: str | None = Field(default=None, max_length=300)
+    year: int | None = Field(default=None, ge=1900, le=2100)
+    url: str | None = Field(default=None, max_length=1000)
+    doi: str | None = Field(default=None, max_length=200)
+    status: str | None = Field(default=None, max_length=50)
+
+
+class PublicationPatch(Payload):
+    title: str | None = Field(default=None, min_length=1, max_length=500)
+    venue: str | None = Field(default=None, max_length=300)
+    year: int | None = Field(default=None, ge=1900, le=2100)
+    url: str | None = Field(default=None, max_length=1000)
+    doi: str | None = Field(default=None, max_length=200)
+    status: str | None = Field(default=None, max_length=50)
 
 
 def read_academic_profile(user: UserDep, session: DatabaseDep) -> AcademicProfileRead | None:
@@ -163,6 +247,132 @@ def profile_completeness(user: UserDep, session: DatabaseDep) -> ProfileComplete
     )
 
 
+def _apply(instance, data) -> None:
+    for key, value in data.model_dump(exclude_unset=True).items():
+        setattr(instance, key, value)
+
+
+def list_degrees(user: UserDep, session: DatabaseDep) -> list[AcademicDegreeRead]:
+    return list(
+        session.scalars(
+            select(AcademicDegree)
+            .where(AcademicDegree.user_id == user.id)
+            .order_by(AcademicDegree.start_year, AcademicDegree.degree_level)
+        )
+    )
+
+
+def add_degree(data: DegreeInput, user: UserDep, session: DatabaseDep) -> AcademicDegreeRead:
+    return commit(session, AcademicDegree(user_id=user.id, **data.model_dump()))
+
+
+def update_degree(
+    degree_id: UUID, data: DegreePatch, user: UserDep, session: DatabaseDep
+) -> AcademicDegreeRead:
+    degree = get_owned(session, AcademicDegree, degree_id, user.id)
+    _apply(degree, data)
+    return commit(session, degree)
+
+
+def delete_degree(degree_id: UUID, user: UserDep, session: DatabaseDep) -> dict[str, str]:
+    session.delete(get_owned(session, AcademicDegree, degree_id, user.id))
+    session.commit()
+    return {"status": "deleted"}
+
+
+def list_test_scores(user: UserDep, session: DatabaseDep) -> list[TestScoreRead]:
+    return list(
+        session.scalars(
+            select(TestScore)
+            .where(TestScore.user_id == user.id)
+            .order_by(TestScore.test_type, TestScore.test_date)
+        )
+    )
+
+
+def add_test_score(data: TestScoreInput, user: UserDep, session: DatabaseDep) -> TestScoreRead:
+    return commit(session, TestScore(user_id=user.id, **data.model_dump()))
+
+
+def update_test_score(
+    score_id: UUID, data: TestScorePatch, user: UserDep, session: DatabaseDep
+) -> TestScoreRead:
+    score = get_owned(session, TestScore, score_id, user.id)
+    _apply(score, data)
+    return commit(session, score)
+
+
+def delete_test_score(score_id: UUID, user: UserDep, session: DatabaseDep) -> dict[str, str]:
+    session.delete(get_owned(session, TestScore, score_id, user.id))
+    session.commit()
+    return {"status": "deleted"}
+
+
+def list_research_experiences(user: UserDep, session: DatabaseDep) -> list[ResearchExperienceRead]:
+    return list(
+        session.scalars(
+            select(ResearchExperience)
+            .where(ResearchExperience.user_id == user.id)
+            .order_by(ResearchExperience.start_date.desc(), ResearchExperience.title)
+        )
+    )
+
+
+def add_research_experience(
+    data: ResearchExperienceInput, user: UserDep, session: DatabaseDep
+) -> ResearchExperienceRead:
+    return commit(session, ResearchExperience(user_id=user.id, **data.model_dump()))
+
+
+def update_research_experience(
+    experience_id: UUID,
+    data: ResearchExperiencePatch,
+    user: UserDep,
+    session: DatabaseDep,
+) -> ResearchExperienceRead:
+    experience = get_owned(session, ResearchExperience, experience_id, user.id)
+    _apply(experience, data)
+    return commit(session, experience)
+
+
+def delete_research_experience(
+    experience_id: UUID, user: UserDep, session: DatabaseDep
+) -> dict[str, str]:
+    session.delete(get_owned(session, ResearchExperience, experience_id, user.id))
+    session.commit()
+    return {"status": "deleted"}
+
+
+def list_publications(user: UserDep, session: DatabaseDep) -> list[ResearchPublicationRead]:
+    return list(
+        session.scalars(
+            select(ResearchPublication)
+            .where(ResearchPublication.user_id == user.id)
+            .order_by(ResearchPublication.year.desc(), ResearchPublication.title)
+        )
+    )
+
+
+def add_publication(
+    data: PublicationInput, user: UserDep, session: DatabaseDep
+) -> ResearchPublicationRead:
+    return commit(session, ResearchPublication(user_id=user.id, **data.model_dump()))
+
+
+def update_publication(
+    publication_id: UUID, data: PublicationPatch, user: UserDep, session: DatabaseDep
+) -> ResearchPublicationRead:
+    publication = get_owned(session, ResearchPublication, publication_id, user.id)
+    _apply(publication, data)
+    return commit(session, publication)
+
+
+def delete_publication(publication_id: UUID, user: UserDep, session: DatabaseDep) -> dict[str, str]:
+    session.delete(get_owned(session, ResearchPublication, publication_id, user.id))
+    session.commit()
+    return {"status": "deleted"}
+
+
 router.add_api_route(
     "/me/academic-profile",
     read_academic_profile,
@@ -219,4 +429,98 @@ router.add_api_route(
     profile_completeness,
     methods=["GET"],
     response_model=ProfileCompletenessRead,
+)
+router.add_api_route(
+    "/me/degrees", list_degrees, methods=["GET"], response_model=list[AcademicDegreeRead]
+)
+router.add_api_route(
+    "/me/degrees",
+    add_degree,
+    methods=["POST"],
+    status_code=status.HTTP_201_CREATED,
+    response_model=AcademicDegreeRead,
+)
+router.add_api_route(
+    "/me/degrees/{degree_id}",
+    update_degree,
+    methods=["PATCH"],
+    response_model=AcademicDegreeRead,
+)
+router.add_api_route(
+    "/me/degrees/{degree_id}",
+    delete_degree,
+    methods=["DELETE"],
+    response_model=dict[str, str],
+)
+router.add_api_route(
+    "/me/test-scores", list_test_scores, methods=["GET"], response_model=list[TestScoreRead]
+)
+router.add_api_route(
+    "/me/test-scores",
+    add_test_score,
+    methods=["POST"],
+    status_code=status.HTTP_201_CREATED,
+    response_model=TestScoreRead,
+)
+router.add_api_route(
+    "/me/test-scores/{score_id}",
+    update_test_score,
+    methods=["PATCH"],
+    response_model=TestScoreRead,
+)
+router.add_api_route(
+    "/me/test-scores/{score_id}",
+    delete_test_score,
+    methods=["DELETE"],
+    response_model=dict[str, str],
+)
+router.add_api_route(
+    "/me/research-experiences",
+    list_research_experiences,
+    methods=["GET"],
+    response_model=list[ResearchExperienceRead],
+)
+router.add_api_route(
+    "/me/research-experiences",
+    add_research_experience,
+    methods=["POST"],
+    status_code=status.HTTP_201_CREATED,
+    response_model=ResearchExperienceRead,
+)
+router.add_api_route(
+    "/me/research-experiences/{experience_id}",
+    update_research_experience,
+    methods=["PATCH"],
+    response_model=ResearchExperienceRead,
+)
+router.add_api_route(
+    "/me/research-experiences/{experience_id}",
+    delete_research_experience,
+    methods=["DELETE"],
+    response_model=dict[str, str],
+)
+router.add_api_route(
+    "/me/publications",
+    list_publications,
+    methods=["GET"],
+    response_model=list[ResearchPublicationRead],
+)
+router.add_api_route(
+    "/me/publications",
+    add_publication,
+    methods=["POST"],
+    status_code=status.HTTP_201_CREATED,
+    response_model=ResearchPublicationRead,
+)
+router.add_api_route(
+    "/me/publications/{publication_id}",
+    update_publication,
+    methods=["PATCH"],
+    response_model=ResearchPublicationRead,
+)
+router.add_api_route(
+    "/me/publications/{publication_id}",
+    delete_publication,
+    methods=["DELETE"],
+    response_model=dict[str, str],
 )
