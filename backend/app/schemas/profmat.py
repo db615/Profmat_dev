@@ -293,6 +293,10 @@ class AIRecommendationRead(ORMBase):
     status: str | None = None
 
 
+class AIApplicationStrategyDetailRead(AIApplicationStrategyRead):
+    recommendations: list[AIRecommendationRead] = []
+
+
 class NewsRead(ORMBase):
     id: UUID
     title: str
@@ -346,6 +350,14 @@ class ProfessorMatchDetailsRead(BaseModel):
     status: str | None = None
     algorithm_version: str
     generated_at: datetime | None = None
+
+
+class SavedProfessorRead(BaseModel):
+    id: UUID
+    professor_id: UUID
+    professor: ProfessorDetailRead
+    note: str | None = None
+    created_at: datetime
 
 
 class ProfessorPage(BaseModel):

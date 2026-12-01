@@ -7,6 +7,8 @@ from app.api.routes import (
     outreach,
     professors,
     profile,
+    saved,
+    strategy,
 )
 
 __all__ = [
@@ -18,4 +20,6 @@ __all__ = [
     "outreach",
     "professors",
     "profile",
+    "saved",
+    "strategy",
 ]

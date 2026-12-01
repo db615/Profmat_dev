@@ -99,6 +99,12 @@ initialization so mixed-case database names work on macOS bind mounts; MariaDB s
 database/table names in lowercase internally. Do not change that setting on an existing
 data directory. Pin a tested image version for production.
 
+`innodb_file_per_table=0` is also set because Windows bind mounts cannot rename per-table
+`.ibd` files during `ALTER TABLE`, which makes early migrations fail with "Tablespace is
+missing". Tables live in the shared `ibdata1` tablespace instead. Linux/macOS deployments
+may re-enable file-per-table, but do not change the setting on an existing data directory;
+reset it deliberately if you do.
+
 Switching from PostgreSQL starts a separate MariaDB database; it does not copy users
 or sessions. Retain the old PostgreSQL volume as a backup, never mount it into MariaDB,
 and update database settings in `.env` without replacing signing keys. The new data
@@ -194,7 +200,9 @@ existing `X-CSRF-Protection: 1` browser header.
 | Matching | `GET/POST /me/matches/professors`, `POST /me/matches/professors/refresh`, `GET/POST /me/matches/universities`, `POST /me/matches/universities/refresh`, `GET /professors/{id}/match-details`; legacy `GET /matches`, `POST /matches/generate` |
 | Applications | `GET/POST /applications`, `GET/PATCH /applications/{id}`, `POST /applications/{id}/archive`, `GET /applications/{id}/history`, notes CRUD (`/notes`, `/notes/{note_id}`), `GET /applications/{id}/checklist`, documents list/get/delete (`/documents`, `/documents/{document_id}`) |
 | Professor contact | `GET/POST /outreach`, `GET/PATCH/DELETE /outreach/{id}`, `PATCH /outreach/{id}/stage`, `GET /outreach/{id}/history`, emails list/add/update/delete (`/emails`, `/emails/{email_id}`), `GET /outreach/{id}/checklist` |
+| Saved professors | `GET/POST /me/saved-professors`, `DELETE /me/saved-professors/{id}`; responses nest the full professor detail |
 | Tasks | `GET/POST /checklists`, `GET/PATCH/DELETE /checklists/{id}`, items list/add/update/delete (`/items`, `/items/{item_id}`), `PATCH /checklists/{id}/items/{item_id}/complete` |
+| Strategy | `GET /me/strategy`, `POST /me/strategy/generate`, `PATCH /me/recommendations/{id}` (`OPEN`/`ACCEPTED`/`DISMISSED`) |
 
 `GET /professors` returns `{ items, total, limit, offset }`; each item includes nested
 `university` and `department`. Publications are not stored yet, so
@@ -209,6 +217,14 @@ without changing routes. `POST /me/matches/professors/refresh` (and the universi
 equivalent) replaces only that kind of match, so professor and university results
 coexist. `GET /professors/{id}/match-details` returns the persisted match when one
 exists and otherwise computes a live score without persisting it.
+
+Application strategy is delegated to `app.services.strategy`. The bundled engine
+(`local-strategy-v1`) is deterministic: it reads the user's research profile, active
+applications, and outreach threads, then writes one `AIApplicationStrategy` per target
+with three nested recommendations. `POST /me/strategy/generate` replaces the user's
+previous strategies and recommendations, so it is safe to press repeatedly. Routes only
+read persisted rows, so a hosted LLM can replace the local generator behind the same
+service function without changing the API or the UI.
 
 ### Crawler ETL
 
@@ -349,12 +365,25 @@ docker compose --profile tools run --rm tests ruff format --check .
 docker compose exec auth alembic check
 docker compose exec auth python -m app.manage cleanup
 docker compose exec auth python -m app.manage seed
+docker compose exec auth python -m app.manage seed-demo
 docker compose exec auth python -m app.manage sync-crawler
 ```
 
 `seed` inserts or updates the normalized demo catalog (countries, universities,
 departments, professors, programs, funding, news, advertisements, visas). It uses
 deterministic UUIDs and upserts by natural key, so it is safe to run repeatedly.
+
+`seed-demo` runs the catalog seed first, then creates or refreshes a complete demo
+student. The default credentials are `demo@profmat.app` / `profmat-demo-2026`; override
+them with `--email`, `--password`, and `--name`. The account gets an academic and
+research profile, degrees, test scores, experiences, publications, a CV, three
+applications with notes/documents/history/checklists, two outreach threads with emails,
+three saved professors, generated professor/university matches, and five strategies with
+fifteen recommendations. Re-running is idempotent: deterministic rows are updated, the
+demo password is reset, and strategies are regenerated.
+
+For a clean demo reset, recreate the database directory or drop the demo rows first.
+The command never deletes unrelated users or catalog records.
 
 The test service runs `pytest --mariadb -q` against MariaDB using uniquely named
 temporary databases, which are dropped afterward without touching application tables.

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.core.database import create_database_engine, utcnow
 from app.core.security import new_secret
+from app.demo import DEMO_EMAIL, DEMO_NAME, DEMO_PASSWORD, seed_demo
 from app.etl import sync_crawler
 from app.models import AuthRateLimit, GoogleChallenge, RefreshSession
 from app.repositories.auth import AuthRepository
@@ -132,6 +133,12 @@ def main() -> None:
     admin = commands.add_parser("promote-admin", help="Promote an existing account using DB access")
     admin.add_argument("email")
     commands.add_parser("seed", help="Insert or update the normalized demo catalog data")
+    demo = commands.add_parser(
+        "seed-demo", help="Create or refresh the demo student account with planning data"
+    )
+    demo.add_argument("--email", default=DEMO_EMAIL)
+    demo.add_argument("--password", default=DEMO_PASSWORD)
+    demo.add_argument("--name", default=DEMO_NAME)
     sync = commands.add_parser(
         "sync-crawler", help="ETL raw crawler tables into the normalized catalog"
     )
@@ -170,6 +177,17 @@ def main() -> None:
                 counts = seed_database(session)
                 print(
                     "Seeded demo data: "
+                    + ", ".join(f"{name}={count}" for name, count in counts.items())
+                )
+            elif arguments.command == "seed-demo":
+                counts = seed_demo(
+                    session,
+                    email=arguments.email,
+                    password=arguments.password,
+                    full_name=arguments.name,
+                )
+                print(
+                    f"Demo account ready: {arguments.email} / {arguments.password} — "
                     + ", ".join(f"{name}={count}" for name, count in counts.items())
                 )
             elif arguments.command == "sync-crawler":

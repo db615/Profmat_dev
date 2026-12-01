@@ -9,6 +9,8 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_bin
       - --lower-case-table-names=1
+      # Windows bind mounts cannot rename per-table .ibd files during ALTER TABLE.
+      - --innodb-file-per-table=0
     environment:
       MYSQL_DATABASE: ${DB_NAME:-Professorsdb}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-${DB_PASSWORD:-root}}

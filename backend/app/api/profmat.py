@@ -10,6 +10,8 @@ from app.api.routes import (
     outreach,
     professors,
     profile,
+    saved,
+    strategy,
 )
 
 router = APIRouter(
@@ -24,3 +26,5 @@ router.include_router(matching.router)
 router.include_router(applications.router)
 router.include_router(outreach.router)
 router.include_router(checklists.router)
+router.include_router(saved.router)
+router.include_router(strategy.router)

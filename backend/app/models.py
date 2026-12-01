@@ -1,7 +1,15 @@
 from datetime import date, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, UTCDateTime, utcnow
@@ -274,6 +282,21 @@ class MatchResult(Base):
     status: Mapped[str | None] = mapped_column(String(50))
     algorithm_version: Mapped[str | None] = mapped_column(String(50))
     generated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class SavedProfessor(Base):
+    __tablename__ = "saved_professors"
+    __table_args__ = (
+        UniqueConstraint("user_id", "professor_id", name="uq_saved_professors_user_professor"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    professor_id: Mapped[UUID] = mapped_column(
+        ForeignKey("professors.id", ondelete="CASCADE"), index=True
+    )
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class ProfessorOutreach(Base):
