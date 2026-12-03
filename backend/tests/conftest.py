@@ -82,13 +82,14 @@ def seeded(session):
 
 
 @pytest.fixture
-def app(database, tokens):
+def app(database, tokens, tmp_path):
     settings = Settings(
         _env_file=None,
         environment="test",
         database_url="sqlite+pysqlite://",
         cookie_secure=False,
         google_client_id="test-client",
+        cv_storage_dir=tmp_path / "cvs",
     )
     return create_app(settings, database, tokens)
 

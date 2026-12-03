@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api import admin, auth, profmat
+from app.api import auth, profmat
 from app.api.cookies import clear_google_cookie, clear_refresh_cookie
 from app.api.dependencies import DatabaseDep
 from app.core.config import Settings
@@ -94,6 +94,5 @@ def create_app(
         return tokens.jwks()
 
     app.include_router(auth.router)
-    app.include_router(admin.router)
     app.include_router(profmat.router)
     return app

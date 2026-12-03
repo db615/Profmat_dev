@@ -5,6 +5,44 @@ account linking, protected profile access, refresh-cookie session restoration, a
 logout against the real FastAPI backend. It does not create mock accounts or simulate
 successful logins.
 
+The signed-in product is PROFMAT: a ten-tab workspace for professor search, university
+discovery, matches, applications, outreach, checklists, strategy, profile/CV, and
+country/visa information.
+
+## Project Structure
+
+The frontend is organized by feature so new screens — including admin panels — drop in
+without growing the app shell.
+
+```text
+src/
+  App.tsx                  Root: renders the auth gate
+  main.tsx
+  api/                     Typed HTTP clients
+    client.ts              ApiError and shared error parsing
+    auth.ts                Auth and session endpoints
+    profmat.ts             Student product endpoints
+  app/                     App shell and navigation
+    ProfmatApp.tsx         Header, app shell, routes, notices
+    navigation.ts          Route paths, tab ids, nav items
+    store.ts               Session and notice stores (zustand)
+    constants.ts           Shared stage lists
+  components/ui.tsx        Panel, Empty, Tag, ScoreBar
+  features/                One folder per tab
+    auth/                  AuthGate, PasswordField, GoogleSignIn
+    dashboard/ professors/ universities/ matches/
+    applications/ outreach/ checklists/ strategy/ profile/ countries/
+    admin/                 Admin console (API client + users, professors, content panels)
+  lib/                     Formatting and form helpers
+  styles/                  Global and app CSS
+```
+
+To add a screen: add its id to `Tab` and `navItems` in `app/navigation.ts`, create
+`features/<name>/<Name>Tab.tsx`, then render it in `app/ProfmatApp.tsx`. Mark a nav
+item `adminOnly: true` to hide it from students; the shell filters those items and only
+renders `features/admin/AdminTab.tsx` when `session.user.role === 'ADMIN'`.
+
+
 ## Run With Docker
 
 Only Docker with Compose v2 is required. Frontend and backend have separate Compose

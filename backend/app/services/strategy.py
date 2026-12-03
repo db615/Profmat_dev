@@ -77,17 +77,22 @@ def _deadline_phrase(deadline: date | None) -> str:
     if deadline is None:
         return "Add a deadline to your tracker and submit as soon as the documents are ready."
     days = (deadline - date.today()).days
+    human = f"{deadline.day} {deadline.strftime('%B %Y')}"
     if days < 0:
         return (
-            f"The listed deadline ({deadline.isoformat()}) has passed; confirm whether late "
+            f"The listed deadline ({human}) has passed; confirm whether late "
             "applications are accepted before spending more effort."
         )
+    if days == 0:
+        return f"The deadline is today ({human}); finish the final document check and submit."
+    if days == 1:
+        return f"The deadline is tomorrow ({human}); submit after one final document check."
     if days <= 14:
         return (
-            f"The deadline is {deadline.isoformat()} ({days} days away); submit this week "
+            f"The deadline is {human} ({days} days away); submit this week "
             "and keep one day for a final document check."
         )
-    return f"Plan to submit by {deadline.isoformat()} ({days} days away)."
+    return f"Plan to submit by {human} ({days} days away)."
 
 
 def _application_strategy(

@@ -185,6 +185,7 @@ def main() -> None:
                     email=arguments.email,
                     password=arguments.password,
                     full_name=arguments.name,
+                    cv_storage_dir=settings.cv_storage_dir,
                 )
                 print(
                     f"Demo account ready: {arguments.email} / {arguments.password} — "

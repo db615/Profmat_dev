@@ -155,7 +155,7 @@ class LocalMatcher:
             score = _keyword_score(profile_tokens, research, context)
             reasons: list[str] = []
             if overlap:
-                reasons.append("matched keywords: " + ", ".join(overlap[:6]))
+                reasons.append("keywords: " + ", ".join(overlap[:6]))
             if candidate.country_code in profile.preferred_countries:
                 score = min(
                     1.0, score + _country_boost(candidate.country_code, profile.preferred_countries)
@@ -189,7 +189,7 @@ class LocalMatcher:
             score = len(overlap) / len(profile_tokens) if profile_tokens else 0.0
             reasons: list[str] = []
             if overlap:
-                reasons.append("matched keywords: " + ", ".join(overlap[:6]))
+                reasons.append("keywords: " + ", ".join(overlap[:6]))
             if candidate.country_code in profile.preferred_countries:
                 score = min(
                     1.0, score + _country_boost(candidate.country_code, profile.preferred_countries)

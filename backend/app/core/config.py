@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     crawler_database_url: str | None = None
     crawler_default_country: str = "US"
     resume_matcher_url: str | None = None
+    cv_storage_dir: Path = Path("data/cvs")
+    cv_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=50 * 1024 * 1024)
 
     @model_validator(mode="after")
     def validate_browser_security(self) -> Self:

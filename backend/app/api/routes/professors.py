@@ -13,6 +13,8 @@ from app.models import (
     Department,
     Funding,
     Professor,
+    ProfessorPublication,
+    ProfessorResearchInterest,
     University,
 )
 from app.schemas.profmat import (
@@ -41,7 +43,7 @@ SORT_COLUMNS = {
 
 def _require_professor(session, professor_id: UUID) -> Professor:
     professor = session.get(Professor, professor_id)
-    if professor is None:
+    if professor is None or not professor.is_visible or professor.archived_at is not None:
         raise HTTPException(status_code=404, detail="Professor not found")
     return professor
 
@@ -60,6 +62,7 @@ def list_professors(
         select(Professor)
         .join(University, Professor.university_id == University.id)
         .outerjoin(Department, Professor.department_id == Department.id)
+        .where(Professor.is_visible.is_(True), Professor.archived_at.is_(None))
     )
     if q:
         pattern = f"%{q.strip()}%"
@@ -183,14 +186,37 @@ def get_professor_detail(professor_id: UUID, session: DatabaseDep) -> ProfessorD
 
 
 def professor_research_interests(professor_id: UUID, session: DatabaseDep) -> list[str]:
-    professor = _require_professor(session, professor_id)
+    _require_professor(session, professor_id)
+    stored = list(
+        session.scalars(
+            select(ProfessorResearchInterest.name)
+            .where(ProfessorResearchInterest.professor_id == professor_id)
+            .order_by(ProfessorResearchInterest.name)
+        )
+    )
+    if stored:
+        return stored
+    professor = session.get(Professor, professor_id)
     text = (professor.research_areas or "").replace(";", ",")
     return [part.strip() for part in text.split(",") if part.strip()]
 
 
 def professor_publications(professor_id: UUID, session: DatabaseDep) -> list[PublicationRead]:
     _require_professor(session, professor_id)
-    return []
+    publications = session.scalars(
+        select(ProfessorPublication)
+        .where(ProfessorPublication.professor_id == professor_id)
+        .order_by(ProfessorPublication.year.desc(), ProfessorPublication.title)
+    )
+    return [
+        PublicationRead(
+            title=publication.title,
+            venue=publication.venue,
+            year=publication.year,
+            url=publication.url,
+        )
+        for publication in publications
+    ]
 
 
 def professor_opportunities(professor_id: UUID, session: DatabaseDep) -> ProfessorOpportunitiesRead:
@@ -221,7 +247,11 @@ def related_professors(
     limit: int = Query(default=10, ge=1, le=50),
 ) -> list[ProfessorRead]:
     professor = _require_professor(session, professor_id)
-    stmt = select(Professor).where(Professor.id != professor.id)
+    stmt = select(Professor).where(
+        Professor.id != professor.id,
+        Professor.is_visible.is_(True),
+        Professor.archived_at.is_(None),
+    )
     if professor.department_id:
         stmt = stmt.where(Professor.department_id == professor.department_id)
     else:

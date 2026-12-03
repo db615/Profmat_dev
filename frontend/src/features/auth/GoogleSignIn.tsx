@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google'
 import type { CredentialResponse } from '@react-oauth/google'
 import { LoaderCircle, RotateCw } from 'lucide-react'
-import { ApiError, createGoogleChallenge } from './api'
-import type { GoogleChallenge } from './api'
+import { ApiError, createGoogleChallenge } from '../../api/auth'
+import type { GoogleChallenge } from '../../api/auth'
 
 type GoogleState =
   | { status: 'loading' | 'complete' }

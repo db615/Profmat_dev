@@ -1,0 +1,108 @@
+@import '@fontsource/dm-sans/latin-400.css';
+@import '@fontsource/dm-sans/latin-500.css';
+@import '@fontsource/dm-sans/latin-600.css';
+@import '@fontsource/dm-sans/latin-700.css';
+@import '@fontsource/lora/latin-400.css';
+@import '@fontsource/lora/latin-500.css';
+
+:root {
+  color-scheme: light;
+
+  /* Paper and ink */
+  --paper: #f7f1e8;
+  --paper-deep: #efe4d6;
+  --surface: #fffdf9;
+  --ink: #241a15;
+  --text: #3b2c24;
+  --muted: #5f4b3d;
+  --faint: #6f5a4c;
+  --rule: #ddccbd;
+  --rule-strong: #b9a493;
+  --control-line: #9f8874;
+
+  /* One accent, used for action and attention */
+  --accent: #a8452a;
+  --accent-hover: #8b3420;
+  --accent-soft: #f2ded2;
+
+  /* Status only */
+  --success: #2f6b4f;
+  --success-soft: #e9f1eb;
+  --danger: #9e3b32;
+  --danger-soft: #f9ece9;
+
+  --font-display: 'Lora', Georgia, 'Times New Roman', serif;
+  --font-ui: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Legacy aliases kept so older inline styles keep resolving. */
+  --bg: var(--paper);
+  --panel: var(--surface);
+  --line: var(--rule);
+  --orange: var(--accent);
+  --orange-hover: var(--accent-hover);
+  --soft: var(--paper-deep);
+  --red: var(--danger);
+
+  font-family: var(--font-ui);
+  color: var(--text);
+  background: var(--paper);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: 0;
+}
+
+* { box-sizing: border-box; }
+
+html { min-height: 100%; }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100%;
+  background: var(--paper);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+#root { min-height: 100vh; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+
+.primary-button:disabled,
+.button-primary:disabled {
+  border-color: var(--control-line);
+  background: var(--paper-deep);
+  color: var(--faint);
+  opacity: 1;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+h1, h2, h3, h4, p, dl, dd, figure { margin: 0; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+img { display: block; max-width: 100%; }
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

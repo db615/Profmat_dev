@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ApiError, authenticate, createGoogleChallenge, getProfile, linkGoogleAccount,
   logout, refreshSession, signInWithGoogle,
-} from './api'
+} from './auth'
 
 const user = {
   id: 'test-user-id',

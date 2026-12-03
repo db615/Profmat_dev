@@ -4,11 +4,11 @@ import type { ComponentProps } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { ApiError, createGoogleChallenge } from './api'
+import { ApiError, createGoogleChallenge } from '../../api/auth'
 import GoogleSignIn from './GoogleSignIn'
 
-vi.mock('./api', async (importOriginal) => ({
-  ...await importOriginal<typeof import('./api')>(),
+vi.mock('../../api/auth', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../api/auth')>(),
   createGoogleChallenge: vi.fn(),
 }))
 

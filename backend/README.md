@@ -156,12 +156,13 @@ docker compose down
 Stop the frontend project first when shutting down everything, so the backend can
 remove the shared Docker network. Stopping just the frontend leaves the backend running.
 
-Database contents persist in `backend/data/mysql`; `.env` and `.secrets/` also
-persist on the host. All three are excluded from the image and Git. Even
-`docker compose down -v` does not delete bind-mounted database files. Do not remove
-that directory unless intentionally resetting the database. Changing database passwords
-in `.env` after initialization does not update MariaDB accounts; change their passwords
-in MariaDB too before recreating the API.
+Database contents persist in `backend/data/mysql`; uploaded CV files persist in
+`backend/data/cvs`; `.env` and `.secrets/` also persist on the host. All are excluded
+from the image and Git. Even `docker compose down -v` does not delete bind-mounted
+database files. Do not remove those directories unless intentionally resetting the
+database or stored CVs. Changing database passwords in `.env` after initialization does
+not update MariaDB accounts; change their passwords in MariaDB too before recreating the
+API.
 
 For a database shell without a host MariaDB client, substitute your configured user
 and database if different, then enter its password at the prompt:
@@ -196,7 +197,7 @@ existing `X-CSRF-Protection: 1` browser header.
 | Home | `GET /home`, `/home/summary`, `/news`, `/advertisements` |
 | Discover | `GET /countries`, `/countries/{code}/visas`, `/universities`, `/universities/{id}`, `/universities/{id}/programs`, `/universities/{id}/departments`, `/universities/{id}/professors`, `/universities/{id}/funding` |
 | Professors | `GET /professors` (`q`, `university_id`, `department_id`, `country_code`, `sort`, `limit`, `offset`), `/professors/filters`, `/professors/search-suggestions`, `/professors/{id}`, `/{id}/research-interests`, `/{id}/publications`, `/{id}/opportunities`, `/{id}/related-professors` |
-| Student profile | `GET/PUT /me/academic-profile`, `GET/PUT /me/research-profile`, `GET/POST /me/cvs`, `GET/POST /me/preferences`, `DELETE /me/preferences/{id}`, `GET /me/completeness`; degrees, test scores, research experiences and publications CRUD under `/me/degrees`, `/me/test-scores`, `/me/research-experiences`, `/me/publications` |
+| Student profile | `GET/PUT /me/academic-profile`, `GET/PUT /me/research-profile`, `GET /me/cvs`, `POST /me/cvs/upload`, `GET/DELETE /me/cvs/{id}`, `GET /me/cvs/{id}/download`, `POST /me/cvs/{id}/apply`, `GET/POST /me/preferences`, `DELETE /me/preferences/{id}`, `GET /me/completeness`; degrees, test scores, research experiences and publications CRUD under `/me/degrees`, `/me/test-scores`, `/me/research-experiences`, `/me/publications` |
 | Matching | `GET/POST /me/matches/professors`, `POST /me/matches/professors/refresh`, `GET/POST /me/matches/universities`, `POST /me/matches/universities/refresh`, `GET /professors/{id}/match-details`; legacy `GET /matches`, `POST /matches/generate` |
 | Applications | `GET/POST /applications`, `GET/PATCH /applications/{id}`, `POST /applications/{id}/archive`, `GET /applications/{id}/history`, notes CRUD (`/notes`, `/notes/{note_id}`), `GET /applications/{id}/checklist`, documents list/get/delete (`/documents`, `/documents/{document_id}`) |
 | Professor contact | `GET/POST /outreach`, `GET/PATCH/DELETE /outreach/{id}`, `PATCH /outreach/{id}/stage`, `GET /outreach/{id}/history`, emails list/add/update/delete (`/emails`, `/emails/{email_id}`), `GET /outreach/{id}/checklist` |
@@ -208,6 +209,19 @@ existing `X-CSRF-Protection: 1` browser header.
 `university` and `department`. Publications are not stored yet, so
 `/professors/{id}/publications` returns an empty list as a documented seam.
 `GET /me/completeness` scores six profile checks.
+
+CV parsing is delegated to `app.services.cv`. Uploads accept PDF, DOCX, and TXT up to
+`CV_MAX_BYTES` (default 10 MiB), are stored under `CV_STORAGE_DIR` (default `data/cvs`),
+and are parsed deterministically by `local-cv-parser-v1` into education, test scores,
+skills, interests, publications, and research experience. The extracted fields are
+returned with the CV record so the Profile UI can preview them. `POST /me/cvs/{id}/apply`
+writes the selected profile-level fields (`full_name`, degree, field of study,
+university, GPA, graduation year, English score, research interests, skills,
+publications, research experience) and skips existing values unless `overwrite` is true;
+the response reports applied and skipped fields plus the new completeness score. Legacy
+`file_url` CV rows still download through the same route via redirect. Uploading a file
+is the only state-changing CV call that does not take a JSON body; all of them still
+require the `X-CSRF-Protection: 1` header.
 
 Matching is delegated to `app.services.matching`. `LocalMatcher` (`local-v1`) is a
 deterministic keyword scorer over research areas, department/university context and
@@ -260,12 +274,18 @@ skipped (see `PROJECT_NOTES.md`).
 | POST | `/api/v1/auth/google/nonce` | Create a five-minute browser-bound Google nonce |
 | POST | `/api/v1/auth/google` | Exchange `{ "id_token": "..." }` for an app session |
 | POST | `/api/v1/auth/google/link` | Link matching Google identity; bearer token required |
-| GET | `/api/v1/admin/users` | Paginated user list; `ADMIN` only |
+| GET | `/api/v1/admin/summary` | Console counts; `ADMIN` only |
+| GET/PATCH/DELETE | `/api/v1/admin/users[/{id}]` | Paginated accounts, role/active flags, delete |
+| CRUD | `/api/v1/admin/countries\|universities\|departments\|professors\|programs\|funding\|visas` | Catalog administration |
+| POST | `/api/v1/admin/professors/{id}/verify\|unverify\|archive\|restore` | Professor moderation |
+| POST | `/api/v1/admin/professors/{id}/visibility` | Show or hide a professor |
+| CRUD | `/api/v1/admin/news\|advertisements\|important-information\|featured-opportunities` | Home-page content |
 | GET | `/.well-known/jwks.json` | Public RSA signing key for other services |
 | GET | `/health/live` | Process health |
 | GET | `/health/ready` | Database connectivity |
 
-Registration accepts 12-128 character passwords and never accepts a role from the
+Administrator list endpoints return `{ items, total, limit, offset }`; writes require
+`X-CSRF-Protection: 1`. Registration accepts 12-128 character passwords and never accepts a role from the
 client. Passwords use Argon2; email addresses are normalized to lowercase. Responses
 never expose password hashes, Google subjects, or refresh-token values in JSON.
 
@@ -376,7 +396,8 @@ deterministic UUIDs and upserts by natural key, so it is safe to run repeatedly.
 `seed-demo` runs the catalog seed first, then creates or refreshes a complete demo
 student. The default credentials are `demo@profmat.app` / `profmat-demo-2026`; override
 them with `--email`, `--password`, and `--name`. The account gets an academic and
-research profile, degrees, test scores, experiences, publications, a CV, three
+research profile, degrees, test scores, experiences, publications, a parsed demo CV
+(written to `CV_STORAGE_DIR`) plus a legacy link CV, three
 applications with notes/documents/history/checklists, two outreach threads with emails,
 three saved professors, generated professor/university matches, and five strategies with
 fifteen recommendations. Re-running is idempotent: deterministic rows are updated, the

@@ -10,7 +10,9 @@ from app.models import (
     Country,
     CourseProgram,
     Department,
+    FeaturedOpportunity,
     Funding,
+    ImportantInformation,
     News,
     Professor,
     University,
@@ -21,7 +23,9 @@ from app.schemas.profmat import (
     CountryRead,
     CourseProgramRead,
     DepartmentRead,
+    FeaturedOpportunityRead,
     FundingRead,
+    ImportantInformationRead,
     NewsRead,
     ProfessorRead,
     UniversityAdvertisementRead,
@@ -89,7 +93,11 @@ def list_programs(university_id: UUID, session: DatabaseDep) -> list[CourseProgr
 def list_professors(
     university_id: UUID, session: DatabaseDep, department_id: UUID | None = None
 ) -> list[ProfessorRead]:
-    stmt = select(Professor).where(Professor.university_id == university_id)
+    stmt = select(Professor).where(
+        Professor.university_id == university_id,
+        Professor.is_visible.is_(True),
+        Professor.archived_at.is_(None),
+    )
     if department_id:
         stmt = stmt.where(Professor.department_id == department_id)
     return list(session.scalars(stmt.order_by(Professor.name)))
@@ -100,17 +108,62 @@ def list_funding(university_id: UUID, session: DatabaseDep) -> list[FundingRead]
 
 
 def list_news(session: DatabaseDep, limit: int = Query(default=20, ge=1, le=100)) -> list[NewsRead]:
-    stmt = select(News).order_by(News.published_at.desc()).limit(limit)
+    stmt = (
+        select(News)
+        .where(News.is_published.is_(True))
+        .order_by(News.published_at.desc())
+        .limit(limit)
+    )
+    return list(session.scalars(stmt))
+
+
+def list_information(session: DatabaseDep) -> list[ImportantInformationRead]:
+    stmt = (
+        select(ImportantInformation)
+        .where(ImportantInformation.is_active.is_(True))
+        .order_by(ImportantInformation.published_at.desc())
+    )
+    return list(session.scalars(stmt))
+
+
+def list_opportunities(session: DatabaseDep) -> list[FeaturedOpportunityRead]:
+    stmt = (
+        select(FeaturedOpportunity)
+        .where(FeaturedOpportunity.is_active.is_(True))
+        .order_by(FeaturedOpportunity.title)
+    )
     return list(session.scalars(stmt))
 
 
 def list_advertisements(
     session: DatabaseDep, university_id: UUID | None = None
 ) -> list[UniversityAdvertisementRead]:
-    stmt = select(UniversityAdvertisement)
+    stmt = select(UniversityAdvertisement).where(UniversityAdvertisement.is_active.is_(True))
     if university_id:
         stmt = stmt.where(UniversityAdvertisement.university_id == university_id)
     return list(session.scalars(stmt.order_by(UniversityAdvertisement.title)))
+
+
+def track_advertisement_click(
+    advertisement_id: UUID, session: DatabaseDep
+) -> UniversityAdvertisementRead:
+    advertisement = session.get(UniversityAdvertisement, advertisement_id)
+    if advertisement is None or not advertisement.is_active:
+        raise HTTPException(status_code=404, detail="Advertisement not found")
+    advertisement.clicks += 1
+    session.commit()
+    session.refresh(advertisement)
+    return advertisement
+
+
+def track_opportunity_click(opportunity_id: UUID, session: DatabaseDep) -> FeaturedOpportunityRead:
+    opportunity = session.get(FeaturedOpportunity, opportunity_id)
+    if opportunity is None or not opportunity.is_active:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    opportunity.clicks += 1
+    session.commit()
+    session.refresh(opportunity)
+    return opportunity
 
 
 router.add_api_route(
@@ -160,8 +213,32 @@ router.add_api_route(
 )
 router.add_api_route("/news", list_news, methods=["GET"], response_model=list[NewsRead])
 router.add_api_route(
+    "/important-information",
+    list_information,
+    methods=["GET"],
+    response_model=list[ImportantInformationRead],
+)
+router.add_api_route(
+    "/featured-opportunities",
+    list_opportunities,
+    methods=["GET"],
+    response_model=list[FeaturedOpportunityRead],
+)
+router.add_api_route(
     "/advertisements",
     list_advertisements,
     methods=["GET"],
     response_model=list[UniversityAdvertisementRead],
+)
+router.add_api_route(
+    "/advertisements/{advertisement_id}/click",
+    track_advertisement_click,
+    methods=["POST"],
+    response_model=UniversityAdvertisementRead,
+)
+router.add_api_route(
+    "/featured-opportunities/{opportunity_id}/click",
+    track_opportunity_click,
+    methods=["POST"],
+    response_model=FeaturedOpportunityRead,
 )

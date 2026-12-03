@@ -1,55 +1,5 @@
-import { ApiError } from './api'
-
-function errorDetail(body: unknown): string | null {
-  if (!body || typeof body !== 'object' || !('detail' in body)) return null
-  if (typeof body.detail === 'string') return body.detail
-  if (Array.isArray(body.detail)) {
-    return body.detail
-      .map((item: { msg?: string }) => item.msg)
-      .filter(Boolean)
-      .join('. ')
-  }
-  return null
-}
-
-type Query = Record<string, string | number | boolean | null | undefined>
-
-function query(params: Query = {}): string {
-  const search = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && value !== '') search.set(key, String(value))
-  }
-  const text = search.toString()
-  return text ? `?${text}` : ''
-}
-
-async function request<Result>(path: string, options: RequestInit = {}, accessToken?: string): Promise<Result> {
-  const headers = new Headers(options.headers)
-  if (options.method && options.method !== 'GET') headers.set('X-CSRF-Protection', '1')
-  if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json')
-  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
-
-  let response: Response
-  try {
-    response = await fetch(path, {
-      ...options,
-      credentials: 'include',
-      cache: 'no-store',
-      headers,
-      signal: AbortSignal.timeout(20000),
-    })
-  } catch {
-    throw new ApiError('Unable to reach the server. Please try again.', 0)
-  }
-
-  if (response.status === 204) return undefined as Result
-  const body: unknown = await response.json().catch(() => null)
-  if (!response.ok) {
-    throw new ApiError(errorDetail(body) || 'Request failed.', response.status)
-  }
-  if (body === null) throw new ApiError('The server returned an unexpected response.', 502)
-  return body as Result
-}
+import { ApiError, errorDetail, query, request } from './client'
+import type { Query } from './client'
 
 // Catalog and home
 export const getHome = () => request<any>('/api/v1/home')
@@ -81,7 +31,40 @@ export const saveAcademicProfile = (token: string, data: any) => request<any>('/
 export const getResearchProfile = (token: string) => request<any>('/api/v1/me/research-profile', {}, token)
 export const saveResearchProfile = (token: string, data: any) => request<any>('/api/v1/me/research-profile', { method: 'PUT', body: JSON.stringify(data) }, token)
 export const getCVs = (token: string) => request<any[]>('/api/v1/me/cvs', {}, token)
-export const addCV = (token: string, data: any) => request<any>('/api/v1/me/cvs', { method: 'POST', body: JSON.stringify(data) }, token)
+export const uploadCV = (token: string, file: File, version?: string) => {
+  const form = new FormData()
+  form.append('file', file)
+  if (version?.trim()) form.append('version', version.trim())
+  return request<any>('/api/v1/me/cvs/upload', { method: 'POST', body: form }, token)
+}
+export const getCV = (token: string, id: string) => request<any>(`/api/v1/me/cvs/${id}`, {}, token)
+export const deleteCV = (token: string, id: string) => request<any>(`/api/v1/me/cvs/${id}`, { method: 'DELETE' }, token)
+export const applyCV = (token: string, id: string, data: any) => request<any>(`/api/v1/me/cvs/${id}/apply`, { method: 'POST', body: JSON.stringify(data) }, token)
+export async function downloadCV(token: string, id: string, filename: string): Promise<void> {
+  let response: Response
+  try {
+    response = await fetch(`/api/v1/me/cvs/${id}/download`, {
+      credentials: 'include',
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  } catch {
+    throw new ApiError('Unable to reach the server. Please try again.', 0)
+  }
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null)
+    throw new ApiError(errorDetail(body) || 'Download failed.', response.status)
+  }
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename || 'cv'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
 export const getPreferences = (token: string) => request<any[]>('/api/v1/me/preferences', {}, token)
 export const addPreference = (token: string, data: any) => request<any>('/api/v1/me/preferences', { method: 'POST', body: JSON.stringify(data) }, token)
 export const deletePreference = (token: string, id: string) => request<any>(`/api/v1/me/preferences/${id}`, { method: 'DELETE' }, token)

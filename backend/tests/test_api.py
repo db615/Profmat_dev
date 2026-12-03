@@ -101,7 +101,8 @@ def test_roles_are_checked_against_database(client, session):
     session.commit()
     response = client.get("/api/v1/admin/users", headers=headers)
     assert response.status_code == 200
-    assert len(response.json()) == 1
+    assert len(response.json()["items"]) == 1
+    assert response.json()["total"] == 1
     assert "password_hash" not in response.text
     assert client.get("/api/v1/admin/users?limit=101", headers=headers).status_code == 422
     user.is_active = False

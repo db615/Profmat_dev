@@ -1,3 +1,7 @@
+import { ApiError, errorDetail } from './client'
+
+export { ApiError } from './client'
+
 export interface User {
   id: string
   email: string
@@ -30,28 +34,6 @@ export interface Credentials {
 export interface GoogleChallenge {
   nonce: string
   client_id: string
-}
-
-export class ApiError extends Error {
-  status: number
-
-  constructor(message: string, status: number) {
-    super(message)
-    this.name = 'ApiError'
-    this.status = status
-  }
-}
-
-function errorDetail(body: unknown): string | null {
-  if (!body || typeof body !== 'object' || !('detail' in body)) return null
-  if (typeof body.detail === 'string') return body.detail
-  if (Array.isArray(body.detail)) {
-    return body.detail
-      .map((item: { msg?: string }) => item.msg)
-      .filter(Boolean)
-      .join('. ')
-  }
-  return null
 }
 
 async function request<Result>(path: string, options: RequestInit = {}): Promise<Result> {

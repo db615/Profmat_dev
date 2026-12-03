@@ -79,12 +79,56 @@ class ResearchPublicationRead(ORMBase):
     status: str | None = None
 
 
+class ParsedEducationRead(BaseModel):
+    degree_level: str | None = None
+    field_of_study: str | None = None
+    institution: str | None = None
+    start_year: int | None = None
+    end_year: int | None = None
+    gpa: str | None = None
+
+
+class ParsedTestScoreRead(BaseModel):
+    test_type: str
+    score: str | None = None
+    test_date: date | None = None
+
+
+class ParsedPublicationRead(BaseModel):
+    title: str
+    venue: str | None = None
+    year: int | None = None
+    url: str | None = None
+
+
+class ParsedCVRead(BaseModel):
+    full_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    summary: str | None = None
+    education: list[ParsedEducationRead] = []
+    test_scores: list[ParsedTestScoreRead] = []
+    skills: list[str] = []
+    research_interests: str | None = None
+    publications: list[ParsedPublicationRead] = []
+    research_experience: str | None = None
+    graduation_year: int | None = None
+    preferred_degree: str | None = None
+    warnings: list[str] = []
+
+
 class CVRead(ORMBase):
     id: UUID
     user_id: UUID
     file_url: str
     version: str | None = None
     uploaded_at: datetime
+    original_filename: str | None = None
+    content_type: str | None = None
+    size_bytes: int | None = None
+    parse_status: str | None = None
+    parser_version: str | None = None
+    parsed_data: ParsedCVRead | None = None
 
 
 class CountryRead(ORMBase):
@@ -302,7 +346,19 @@ class NewsRead(ORMBase):
     title: str
     content: str | None = None
     source_url: str | None = None
+    category: str | None = None
     published_at: datetime | None = None
+    is_published: bool
+
+
+class ImportantInformationRead(ORMBase):
+    id: UUID
+    title: str
+    content: str | None = None
+    category: str | None = None
+    published_at: datetime | None = None
+    expires_at: datetime | None = None
+    is_active: bool
 
 
 class UniversityAdvertisementRead(ORMBase):
@@ -313,11 +369,49 @@ class UniversityAdvertisementRead(ORMBase):
     target_url: str | None = None
     start_date: date | None = None
     end_date: date | None = None
+    clicks: int
+    is_active: bool
+
+
+class FeaturedOpportunityRead(ORMBase):
+    id: UUID
+    university_id: UUID | None = None
+    funding_id: UUID | None = None
+    title: str
+    description: str | None = None
+    target_url: str | None = None
+    clicks: int
+    is_active: bool
+    start_date: date | None = None
+    end_date: date | None = None
 
 
 class ProfessorDetailRead(ProfessorRead):
     university: UniversityRead
     department: DepartmentRead | None = None
+
+
+class ProfessorAdminRead(ProfessorDetailRead):
+    is_verified: bool
+    is_visible: bool
+    archived_at: datetime | None = None
+
+
+class ProfessorResearchInterestRead(ORMBase):
+    id: UUID
+    professor_id: UUID
+    name: str
+
+
+class ProfessorPublicationRead(ORMBase):
+    id: UUID
+    professor_id: UUID
+    title: str
+    venue: str | None = None
+    year: int | None = None
+    url: str | None = None
+    doi: str | None = None
+    status: str | None = None
 
 
 class ProfessorMatchRead(BaseModel):
@@ -411,3 +505,17 @@ class ProfileCompletenessRead(BaseModel):
     percentage: int
     completed: list[str]
     missing: list[str]
+
+
+class CVApplyInput(BaseModel):
+    fields: list[str] | None = None
+    overwrite: bool = False
+
+
+class CVApplyRead(BaseModel):
+    cv: CVRead
+    academic_profile: AcademicProfileRead | None = None
+    research_profile: ResearchProfileRead | None = None
+    applied: list[str] = []
+    skipped: list[str] = []
+    completeness: ProfileCompletenessRead

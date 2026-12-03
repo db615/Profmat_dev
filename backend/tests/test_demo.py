@@ -46,3 +46,22 @@ def test_demo_account_can_login_and_read_planning_data(seeded, client, session):
 
     completeness = client.get("/api/v1/me/completeness", headers=headers).json()
     assert completeness["percentage"] >= 80
+
+
+def test_demo_seed_creates_downloadable_parsed_cv(seeded, client, session):
+    seed_demo(session, cv_storage_dir=client.app.state.settings.cv_storage_dir)
+
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": DEMO_EMAIL, "password": DEMO_PASSWORD},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    cvs = client.get("/api/v1/me/cvs", headers=headers).json()
+    parsed = [cv for cv in cvs if cv["parse_status"] == "PARSED"]
+    assert len(parsed) == 1
+    assert parsed[0]["parsed_data"]["full_name"] == "Aarav Sharma"
+
+    download = client.get(f"/api/v1/me/cvs/{parsed[0]['id']}/download", headers=headers)
+    assert download.status_code == 200
+    assert b"Aarav Sharma" in download.content

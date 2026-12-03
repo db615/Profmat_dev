@@ -1,0 +1,739 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { BookOpen, Download, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
+import { PageHeader, Panel, Tag } from '../../components/ui'
+import { CV_FIELD_LABELS, cvFieldValues } from './cvFields'
+import { labelFor } from '../../app/constants'
+import { useNoticeStore, useToken } from '../../app/store'
+import { payload } from '../../lib/form'
+import { fmtDate, formatBytes } from '../../lib/format'
+import * as api from '../../api/profmat'
+
+export function ProfileTab() {
+  const token = useToken()
+  const show = useNoticeStore(state => state.show)
+  const err = useNoticeStore(state => state.fail)
+  const [academic, setAcademic] = useState<any>({})
+  const [research, setResearch] = useState<any>({})
+  const [cvs, setCvs] = useState<any[]>([])
+  const [preferences, setPreferences] = useState<any[]>([])
+  const [completeness, setCompleteness] = useState<any>(null)
+  const [degrees, setDegrees] = useState<any[]>([])
+  const [scores, setScores] = useState<any[]>([])
+  const [experiences, setExperiences] = useState<any[]>([])
+  const [publications, setPublications] = useState<any[]>([])
+  const [selectedCvId, setSelectedCvId] = useState('')
+  const [applySelection, setApplySelection] = useState<Record<string, boolean>>({})
+  const [overwrite, setOverwrite] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [applying, setApplying] = useState(false)
+  const [fileName, setFileName] = useState('')
+
+  const load = () => {
+    api.getAcademicProfile(token).then(setAcademic).catch(() => {})
+    api.getResearchProfile(token).then(setResearch).catch(() => {})
+    api.getCVs(token).then(setCvs).catch(() => {})
+    api.getPreferences(token).then(setPreferences).catch(() => {})
+    api.getCompleteness(token).then(setCompleteness).catch(() => {})
+    api.getDegrees(token).then(setDegrees).catch(() => {})
+    api.getTestScores(token).then(setScores).catch(() => {})
+    api.getExperiences(token).then(setExperiences).catch(() => {})
+    api.getPublications(token).then(setPublications).catch(() => {})
+  }
+
+  useEffect(() => {
+    load()
+  }, [token])
+
+  const selectedCv = cvs.find((item) => item.id === selectedCvId)
+  const selectedValues = cvFieldValues(selectedCv?.parsed_data)
+
+  const saveAcademic = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    try {
+      await api.saveAcademicProfile(token, payload(event.currentTarget, ['graduation_year']))
+      show('Academic profile saved')
+      load()
+    } catch (e) {
+      err(e)
+    }
+  }
+
+  const saveResearch = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    try {
+      await api.saveResearchProfile(token, payload(event.currentTarget))
+      show('Research profile saved')
+      load()
+    } catch (e) {
+      err(e)
+    }
+  }
+
+  const addCv = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const fileInput = form.elements.namedItem('file') as HTMLInputElement
+    const versionInput = form.elements.namedItem('version') as HTMLInputElement
+    const file = fileInput.files?.[0]
+    if (!file) {
+      err(new Error('Choose a PDF, DOCX, or TXT file.'))
+      return
+    }
+    setUploading(true)
+    try {
+      const created = await api.uploadCV(token, file, versionInput.value)
+      form.reset()
+      setFileName('')
+      setSelectedCvId(created.id)
+      setApplySelection(
+        Object.fromEntries(
+          Object.keys(cvFieldValues(created.parsed_data)).map((key) => [key, true]),
+        ),
+      )
+      setCvs((current) => [created, ...current.filter((item) => item.id !== created.id)])
+      api.getCompleteness(token).then(setCompleteness).catch(() => {})
+      show(`Parsed ${created.original_filename}. Review the detected fields below.`)
+    } catch (e) {
+      err(e)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const selectCv = (cv: any) => {
+    setSelectedCvId(cv.id)
+    setApplySelection(
+      Object.fromEntries(Object.keys(cvFieldValues(cv.parsed_data)).map((key) => [key, true])),
+    )
+    setOverwrite(false)
+  }
+
+  const removeCv = async (id: string) => {
+    if (!window.confirm('Delete this CV and its stored file?')) return
+    try {
+      await api.deleteCV(token, id)
+      if (selectedCvId === id) {
+        setSelectedCvId('')
+        setApplySelection({})
+      }
+      load()
+      show('CV deleted')
+    } catch (e) {
+      err(e)
+    }
+  }
+
+  const downloadCv = async (cv: any) => {
+    try {
+      await api.downloadCV(token, cv.id, cv.original_filename || 'cv')
+    } catch (e) {
+      err(e)
+    }
+  }
+
+  const applyCv = async () => {
+    if (!selectedCv) return
+    const fields = Object.keys(selectedValues).filter((key) => applySelection[key])
+    if (fields.length === 0) {
+      err(new Error('Select at least one field to apply.'))
+      return
+    }
+    setApplying(true)
+    try {
+      const result = await api.applyCV(token, selectedCv.id, { fields, overwrite })
+      const skipped = result.skipped?.length ? ` · ${result.skipped.length} skipped` : ''
+      show(
+        `Applied ${result.applied.length} field${result.applied.length === 1 ? '' : 's'}${skipped}. ` +
+          `Profile is now ${result.completeness.percentage}% complete.`,
+      )
+      load()
+    } catch (e) {
+      err(e)
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  const addPreference = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    try {
+      await api.addPreference(token, payload(form, ['priority']))
+      form.reset()
+      load()
+      show('Preference added')
+    } catch (e) {
+      err(e)
+    }
+  }
+
+  const removePreference = async (id: string) => {
+    try {
+      await api.deletePreference(token, id)
+      load()
+    } catch (e) {
+      err(e)
+    }
+  }
+
+  const addDegree = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    try {
+      await api.addDegree(token, payload(form, ['start_year', 'end_year'], ['is_current']))
+      form.reset()
+      load()
+      show('Degree added')
+    } catch (e) {
+      err(e)
+    }
+  }
+
+  const addScore = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    try {
+      await api.addTestScore(token, payload(form))
+      form.reset()
+      load()
+      show('Test score added')
+    } catch (e) {
+      err(e)
+    }
+  }
+
+  const addExperience = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    try {
+      await api.addExperience(token, payload(form, [], ['is_current']))
+      form.reset()
+      load()
+      show('Research experience added')
+    } catch (e) {
+      err(e)
+    }
+  }
+
+  const addPublication = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    try {
+      await api.addPublication(token, payload(form, ['year']))
+      form.reset()
+      load()
+      show('Publication added')
+    } catch (e) {
+      err(e)
+    }
+  }
+
+  return (
+    <div className="stack">
+      <PageHeader
+        index="08 / Record"
+        title="Profile"
+        description="Everything here feeds matching, strategy, and application checklists. Keep the record current."
+        actions={completeness && <Tag>{completeness.percentage}% complete</Tag>}
+      />
+
+      {completeness && (
+        <section className="profile-meter" aria-label="Profile completeness">
+          <div className="profile-percent">
+            <strong>{completeness.percentage}%</strong>
+            <span>Record complete</span>
+          </div>
+          <div>
+            <div className="progress">
+              <span style={{ width: `${completeness.percentage}%` }} />
+            </div>
+            <p style={{ marginTop: 8 }}>
+              Missing: {(completeness.missing || []).join(', ') || 'nothing — the record is current.'}
+            </p>
+          </div>
+        </section>
+      )}
+
+      <div className="split-2">
+        <Panel title="Academic profile" subtitle="Education, GPA, and English test">
+          <form onSubmit={saveAcademic} className="form-grid">
+            <div className="field">
+              <label>Degree level</label>
+              <input aria-label="Degree level" name="degree_level" defaultValue={academic.degree_level || ''} placeholder="BSc / MSc" />
+            </div>
+            <div className="field">
+              <label>Field of study</label>
+              <input aria-label="Field of study" name="field_of_study" defaultValue={academic.field_of_study || ''} />
+            </div>
+            <div className="field">
+              <label>Previous university</label>
+              <input aria-label="Previous university" name="previous_university" defaultValue={academic.previous_university || ''} />
+            </div>
+            <div className="field">
+              <label>GPA</label>
+              <input aria-label="GPA" name="gpa" defaultValue={academic.gpa || ''} />
+            </div>
+            <div className="field">
+              <label>Graduation year</label>
+              <input aria-label="Graduation year" name="graduation_year" type="number" defaultValue={academic.graduation_year || ''} />
+            </div>
+            <div className="field">
+              <label>English test</label>
+              <input aria-label="English test" name="english_test_score" defaultValue={academic.english_test_score || ''} />
+            </div>
+            <div className="form-actions">
+              <button className="primary-button">
+                <BookOpen size={18} /> Save academic profile
+              </button>
+            </div>
+          </form>
+        </Panel>
+
+        <Panel title="Research profile" subtitle="Interests, skills, and goals">
+          <form onSubmit={saveResearch} className="form-grid">
+            <div className="field" style={{ gridColumn: '1 / -1' }}>
+              <label>Research interests</label>
+              <textarea aria-label="Research interests" name="research_interests" rows={3} defaultValue={research.research_interests || ''} />
+            </div>
+            <div className="field" style={{ gridColumn: '1 / -1' }}>
+              <label>Skills</label>
+              <textarea aria-label="Skills" name="skills" rows={2} defaultValue={research.skills || ''} />
+            </div>
+            <div className="field" style={{ gridColumn: '1 / -1' }}>
+              <label>Research experience</label>
+              <textarea aria-label="Research experience" name="research_experience" rows={2} defaultValue={research.research_experience || ''} />
+            </div>
+            <div className="field">
+              <label>Preferred degree</label>
+              <input aria-label="Preferred degree" name="preferred_degree" defaultValue={research.preferred_degree || ''} placeholder="PhD" />
+            </div>
+            <div className="form-actions">
+              <button className="primary-button">
+                <Sparkles size={18} /> Save research profile
+              </button>
+            </div>
+          </form>
+        </Panel>
+      </div>
+
+      <div className="split-2">
+        <Panel title="Degrees" subtitle="Formal education history">
+          <form onSubmit={addDegree} className="form-grid">
+            <div className="field">
+              <label>Level</label>
+              <input aria-label="Level" name="degree_level" required placeholder="BSc" />
+            </div>
+            <div className="field">
+              <label>Field</label>
+              <input aria-label="Field" name="field_of_study" placeholder="Computer Science" />
+            </div>
+            <div className="field">
+              <label>Institution</label>
+              <input aria-label="Institution" name="institution" />
+            </div>
+            <div className="field">
+              <label>Start year</label>
+              <input aria-label="Start year" name="start_year" type="number" />
+            </div>
+            <div className="field">
+              <label>End year</label>
+              <input aria-label="End year" name="end_year" type="number" />
+            </div>
+            <div className="field">
+              <label>GPA</label>
+              <input aria-label="GPA" name="gpa" />
+            </div>
+            <label className="row" style={{ gridColumn: '1 / -1' }}>
+              <input name="is_current" type="checkbox" /> Currently studying
+            </label>
+            <div className="form-actions">
+              <button className="secondary-button">
+                <Plus size={16} /> Add degree
+              </button>
+            </div>
+          </form>
+          {degrees.map((item: any) => (
+            <div key={item.id} className="list-row">
+              <div>
+                <strong>
+                  {item.degree_level} {item.field_of_study}
+                </strong>
+                <p className="muted">
+                  {item.institution} • {item.start_year || '—'}–{item.is_current ? 'present' : item.end_year || '—'}
+                </p>
+              </div>
+              <button
+                className="ghost-button"
+                aria-label={`Delete degree ${item.degree_level}`}
+                onClick={() =>
+                  api.deleteDegree(token, item.id).then(load).catch(err)
+                }
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+          ))}
+        </Panel>
+
+        <Panel title="Test scores" subtitle="English and standardised tests">
+          <form onSubmit={addScore} className="form-grid">
+            <div className="field">
+              <label>Test</label>
+              <input aria-label="Test" name="test_type" required placeholder="TOEFL / GRE" />
+            </div>
+            <div className="field">
+              <label>Score</label>
+              <input aria-label="Score" name="score" placeholder="110" />
+            </div>
+            <div className="field">
+              <label>Date</label>
+              <input aria-label="Date" name="test_date" type="date" />
+            </div>
+            <div className="form-actions">
+              <button className="secondary-button">
+                <Plus size={16} /> Add score
+              </button>
+            </div>
+          </form>
+          {scores.map((item: any) => (
+            <div key={item.id} className="list-row">
+              <div>
+                <strong>
+                  {item.test_type}: {item.score}
+                </strong>
+                <p className="muted">{fmtDate(item.test_date)}</p>
+              </div>
+              <button className="ghost-button" aria-label={`Delete ${item.test_type} score`} onClick={() => api.deleteTestScore(token, item.id).then(load).catch(err)}>
+                <Trash2 size={16} />
+              </button>
+            </div>
+          ))}
+        </Panel>
+      </div>
+
+      <div className="split-2">
+        <Panel title="Research experience" subtitle="Labs, projects, and internships">
+          <form onSubmit={addExperience} className="form-grid">
+            <div className="field">
+              <label>Title</label>
+              <input aria-label="Title" name="title" required placeholder="Research assistant" />
+            </div>
+            <div className="field">
+              <label>Organisation</label>
+              <input aria-label="Organisation" name="organization" />
+            </div>
+            <div className="field">
+              <label>Start date</label>
+              <input aria-label="Start date" name="start_date" type="date" />
+            </div>
+            <div className="field">
+              <label>End date</label>
+              <input aria-label="End date" name="end_date" type="date" />
+            </div>
+            <div className="field" style={{ gridColumn: '1 / -1' }}>
+              <label>Description</label>
+              <textarea aria-label="Description" name="description" rows={2} />
+            </div>
+            <label className="row" style={{ gridColumn: '1 / -1' }}>
+              <input name="is_current" type="checkbox" /> Current role
+            </label>
+            <div className="form-actions">
+              <button className="secondary-button">
+                <Plus size={16} /> Add experience
+              </button>
+            </div>
+          </form>
+          {experiences.map((item: any) => (
+            <div key={item.id} className="list-row">
+              <div>
+                <strong>{item.title}</strong>
+                <p className="muted">
+                  {item.organization} • {fmtDate(item.start_date)} – {item.is_current ? 'present' : fmtDate(item.end_date)}
+                </p>
+              </div>
+              <button className="ghost-button" aria-label={`Delete experience ${item.title}`} onClick={() => api.deleteExperience(token, item.id).then(load).catch(err)}>
+                <Trash2 size={16} />
+              </button>
+            </div>
+          ))}
+        </Panel>
+
+        <Panel title="Publications" subtitle="Papers, preprints, and posters">
+          <form onSubmit={addPublication} className="form-grid">
+            <div className="field" style={{ gridColumn: '1 / -1' }}>
+              <label>Title</label>
+              <input aria-label="Title" name="title" required />
+            </div>
+            <div className="field">
+              <label>Venue</label>
+              <input aria-label="Venue" name="venue" />
+            </div>
+            <div className="field">
+              <label>Year</label>
+              <input aria-label="Year" name="year" type="number" />
+            </div>
+            <div className="field">
+              <label>Status</label>
+              <select aria-label="Status" name="status" defaultValue="PUBLISHED">
+                <option value="PUBLISHED">{labelFor('PUBLISHED')}</option>
+                <option value="UNDER_REVIEW">{labelFor('UNDER_REVIEW')}</option>
+                <option value="PREPRINT">{labelFor('PREPRINT')}</option>
+              </select>
+            </div>
+            <div className="field">
+              <label>URL</label>
+              <input aria-label="URL" name="url" placeholder="https://…" />
+            </div>
+            <div className="form-actions">
+              <button className="secondary-button">
+                <Plus size={16} /> Add publication
+              </button>
+            </div>
+          </form>
+          {publications.map((item: any) => (
+            <div key={item.id} className="list-row">
+              <div>
+                <strong>{item.title}</strong>
+                <p className="muted">
+                  {item.venue} • {item.year} • {labelFor(item.status)}
+                </p>
+              </div>
+              <button className="ghost-button" aria-label={`Delete publication ${item.title}`} onClick={() => api.deletePublication(token, item.id).then(load).catch(err)}>
+                <Trash2 size={16} />
+              </button>
+            </div>
+          ))}
+        </Panel>
+      </div>
+
+      <Panel
+        title="CV upload & parsing"
+        subtitle="Upload a PDF, DOCX, or TXT — PROFMAT extracts education, skills, scores, and publications."
+      >
+        <form onSubmit={addCv} className="upload-row">
+          <label className="file-drop">
+            <Upload size={18} />
+            <span>{fileName || 'Choose a PDF, DOCX, or TXT file'}</span>
+            <input
+              name="file"
+              type="file"
+              accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+              required
+              onChange={(event) => setFileName(event.currentTarget.files?.[0]?.name || '')}
+            />
+          </label>
+          <input name="version" placeholder="Version (optional)" style={{ width: 170 }} />
+          <button className="primary-button" disabled={uploading}>
+            <Upload size={18} /> {uploading ? 'Parsing…' : 'Upload & parse'}
+          </button>
+        </form>
+
+        {cvs.length === 0 && (
+          <p className="muted">No CVs yet. Upload one to prefill your profile.</p>
+        )}
+        {cvs.map((item: any) => (
+          <div key={item.id} className={`cv-card ${selectedCvId === item.id ? 'selected' : ''}`}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <div>
+                <strong>{item.original_filename || item.version || 'CV'}</strong>
+                <div className="cv-meta">
+                  <span>{fmtDate(item.uploaded_at)}</span>
+                  {item.size_bytes ? <span>{formatBytes(item.size_bytes)}</span> : null}
+                  {item.version ? <span>{item.version}</span> : null}
+                  <Tag>
+                    {labelFor(
+                      item.parse_status ||
+                        (String(item.file_url).startsWith('http') ? 'LINK' : 'STORED'),
+                    )}
+                  </Tag>
+                </div>
+              </div>
+              <div className="row">
+                {item.parse_status === 'PARSED' ? (
+                  <>
+                    <button className="secondary-button" onClick={() => selectCv(item)}>
+                      <Sparkles size={16} /> Review & apply
+                    </button>
+                    <button
+                      className="ghost-button"
+                      onClick={() => downloadCv(item)}
+                      aria-label={`Download ${item.original_filename || 'CV'}`}
+                      title="Download"
+                    >
+                      <Download size={16} />
+                    </button>
+                  </>
+                ) : (
+                  <a
+                    className="secondary-button"
+                    href={item.file_url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open link
+                  </a>
+                )}
+                <button
+                  className="ghost-button"
+                  onClick={() => removeCv(item.id)}
+                  aria-label={`Delete ${item.original_filename || 'CV'}`}
+                  title="Delete"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            </div>
+            {item.parsed_data?.warnings?.length ? (
+              <p className="muted" style={{ margin: 0 }}>
+                {item.parsed_data.warnings.join(' ')}
+              </p>
+            ) : null}
+          </div>
+        ))}
+
+        {selectedCv && selectedCv.parsed_data && (
+          <div className="cv-preview">
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <div>
+                <strong>Parsed preview</strong>
+                <p className="muted" style={{ margin: 0 }}>
+                  {selectedCv.parsed_data.full_name || 'Name not detected'}
+                  {selectedCv.parsed_data.email ? ` · ${selectedCv.parsed_data.email}` : ''}
+                  {selectedCv.parsed_data.graduation_year
+                    ? ` · class of ${selectedCv.parsed_data.graduation_year}`
+                    : ''}
+                </p>
+              </div>
+              <Tag>{selectedCv.parser_version || 'local parser'}</Tag>
+            </div>
+
+            <div className="cv-preview-grid">
+              {(selectedCv.parsed_data.education || []).length > 0 && (
+                <div className="cv-section">
+                  <h4>Education</h4>
+                  {(selectedCv.parsed_data.education || []).map((item: any, index: number) => (
+                    <p key={`${item.degree_level}-${index}`}>
+                      <strong>{item.degree_level}</strong>
+                      {item.field_of_study ? ` · ${item.field_of_study}` : ''}
+                      {item.institution ? ` · ${item.institution}` : ''}
+                      {item.end_year ? ` · ${item.end_year}` : ''}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {(selectedCv.parsed_data.test_scores || []).length > 0 && (
+                <div className="cv-section">
+                  <h4>Test scores</h4>
+                  <div className="chips">
+                    {(selectedCv.parsed_data.test_scores || []).map((item: any, index: number) => (
+                      <span key={`${item.test_type}-${index}`} className="chip">
+                        {item.test_type} {item.score}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {(selectedCv.parsed_data.skills || []).length > 0 && (
+                <div className="cv-section">
+                  <h4>Skills</h4>
+                  <div className="chips">
+                    {(selectedCv.parsed_data.skills || []).map((skill: string) => (
+                      <span key={skill} className="chip">
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {selectedCv.parsed_data.research_interests && (
+                <div className="cv-section">
+                  <h4>Research interests</h4>
+                  <p>{selectedCv.parsed_data.research_interests}</p>
+                </div>
+              )}
+              {(selectedCv.parsed_data.publications || []).length > 0 && (
+                <div className="cv-section">
+                  <h4>Publications</h4>
+                  {(selectedCv.parsed_data.publications || []).map((item: any, index: number) => (
+                    <p key={`${item.title}-${index}`}>
+                      {item.title}
+                      {item.venue ? ` · ${item.venue}` : ''}
+                      {item.year ? ` · ${item.year}` : ''}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {selectedCv.parsed_data.research_experience && (
+                <div className="cv-section">
+                  <h4>Research experience</h4>
+                  <p>{selectedCv.parsed_data.research_experience}</p>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <h4 style={{ margin: '0 0 8px' }}>Apply to profile</h4>
+              <div className="apply-grid">
+                {Object.entries(selectedValues).map(([key, value]) => (
+                  <label key={key} className="apply-option">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(applySelection[key])}
+                      onChange={(event) =>
+                        setApplySelection((current) => ({
+                          ...current,
+                          [key]: event.currentTarget.checked,
+                        }))
+                      }
+                    />
+                    <span>
+                      <strong>{CV_FIELD_LABELS[key] || key}</strong>
+                      <span className="muted" style={{ display: 'block' }}>
+                        {value}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <div className="row" style={{ justifyContent: 'space-between', marginTop: 12 }}>
+                <label className="row" style={{ gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={overwrite}
+                    onChange={(event) => setOverwrite(event.currentTarget.checked)}
+                  />
+                  Overwrite existing values
+                </label>
+                <button className="primary-button" onClick={applyCv} disabled={applying}>
+                  <Sparkles size={18} /> {applying ? 'Applying…' : 'Apply selected fields'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </Panel>
+
+      <Panel title="Country preferences" subtitle="Used by the matcher">
+        <form onSubmit={addPreference} className="row">
+          <input name="country_code" required placeholder="US" style={{ width: 90 }} />
+          <input name="priority" type="number" placeholder="Priority" style={{ width: 110 }} />
+          <button className="secondary-button">
+            <Plus size={16} /> Add
+          </button>
+        </form>
+        {preferences.length === 0 && <p className="muted">No preferences yet.</p>}
+        {preferences.map((item: any) => (
+          <div key={item.id} className="list-row">
+            <span>
+              {item.country_code} {item.priority ? `• priority ${item.priority}` : ''}
+            </span>
+            <button className="ghost-button" aria-label={`Delete preference ${item.country_code}`} onClick={() => removePreference(item.id)}>
+              <Trash2 size={16} />
+            </button>
+          </div>
+        ))}
+      </Panel>
+    </div>
+  )
+}

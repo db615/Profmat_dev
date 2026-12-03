@@ -2,6 +2,7 @@ from datetime import date, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     ForeignKey,
@@ -149,6 +150,14 @@ class CV(Base):
     file_url: Mapped[str] = mapped_column(String(1000))
     version: Mapped[str | None] = mapped_column(String(50))
     uploaded_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    original_filename: Mapped[str | None] = mapped_column(String(300))
+    content_type: Mapped[str | None] = mapped_column(String(150))
+    size_bytes: Mapped[int | None] = mapped_column(Integer)
+    storage_key: Mapped[str | None] = mapped_column(String(500))
+    parse_status: Mapped[str | None] = mapped_column(String(50))
+    parser_version: Mapped[str | None] = mapped_column(String(50))
+    parsed_data: Mapped[dict | None] = mapped_column(JSON)
+    text_content: Mapped[str | None] = mapped_column(Text)
 
 
 class Country(Base):
@@ -217,6 +226,39 @@ class Professor(Base):
     designation: Mapped[str | None] = mapped_column(String(200))
     research_areas: Mapped[str | None] = mapped_column(Text)
     profile_url: Mapped[str | None] = mapped_column(String(500))
+    is_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_visible: Mapped[bool] = mapped_column(Boolean, default=True)
+    archived_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
+class ProfessorResearchInterest(Base):
+    __tablename__ = "professor_research_interests"
+    __table_args__ = (
+        UniqueConstraint("professor_id", "name", name="uq_professor_research_interests"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    professor_id: Mapped[UUID] = mapped_column(
+        ForeignKey("professors.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class ProfessorPublication(Base):
+    __tablename__ = "professor_publications"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    professor_id: Mapped[UUID] = mapped_column(
+        ForeignKey("professors.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(500))
+    venue: Mapped[str | None] = mapped_column(String(300))
+    year: Mapped[int | None] = mapped_column(Integer)
+    url: Mapped[str | None] = mapped_column(String(1000))
+    doi: Mapped[str | None] = mapped_column(String(200))
+    status: Mapped[str | None] = mapped_column(String(50))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class CourseProgram(Base):
@@ -486,7 +528,22 @@ class News(Base):
     title: Mapped[str] = mapped_column(String(500))
     content: Mapped[str | None] = mapped_column(Text)
     source_url: Mapped[str | None] = mapped_column(String(1000))
+    category: Mapped[str | None] = mapped_column(String(100))
     published_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    is_published: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class ImportantInformation(Base):
+    __tablename__ = "important_information"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    title: Mapped[str] = mapped_column(String(500))
+    content: Mapped[str | None] = mapped_column(Text)
+    category: Mapped[str | None] = mapped_column(String(100))
+    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class UniversityAdvertisement(Base):
@@ -501,3 +558,25 @@ class UniversityAdvertisement(Base):
     target_url: Mapped[str | None] = mapped_column(String(1000))
     start_date: Mapped[date | None] = mapped_column()
     end_date: Mapped[date | None] = mapped_column()
+    clicks: Mapped[int] = mapped_column(Integer, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class FeaturedOpportunity(Base):
+    __tablename__ = "featured_opportunities"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    university_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("universities.id", ondelete="SET NULL"), index=True
+    )
+    funding_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("fundings.id", ondelete="SET NULL"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(500))
+    description: Mapped[str | None] = mapped_column(Text)
+    target_url: Mapped[str | None] = mapped_column(String(1000))
+    clicks: Mapped[int] = mapped_column(Integer, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    start_date: Mapped[date | None] = mapped_column()
+    end_date: Mapped[date | None] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)

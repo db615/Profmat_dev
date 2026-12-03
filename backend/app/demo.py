@@ -5,6 +5,7 @@ same deterministic rows, so the demo can be reset without duplicating records.
 """
 
 from datetime import UTC, date, datetime
+from pathlib import Path
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from sqlalchemy import delete, func, select
@@ -40,6 +41,7 @@ from app.models import (
     User,
 )
 from app.seed import seed_database
+from app.services.cv import PARSER_VERSION, parse_cv
 from app.services.matching import (
     MAX_MATCHES,
     LocalMatcher,
@@ -52,6 +54,37 @@ from app.services.strategy import generate_strategies
 DEMO_EMAIL = "demo@profmat.app"
 DEMO_PASSWORD = "profmat-demo-2026"
 DEMO_NAME = "Aarav Sharma"
+
+DEMO_CV_FILENAME = "aarav-sharma-cv.txt"
+DEMO_CV_TEXT = """\
+Aarav Sharma
+aarav.sharma@example.com | +977 98123 45678 | Kathmandu, Nepal
+
+Summary
+Computer science graduate building medical-imaging models and evaluating them under
+distribution shift.
+
+Education
+BSc in Computer Science, Tribhuvan University, 2021 - 2025
+GPA: 3.8/4.0
+
+Research Interests
+machine learning, computer vision, trustworthy AI, multimodal learning
+
+Skills
+Python, PyTorch, computer vision, data analysis, scientific writing
+
+Test Scores
+IELTS 7.5
+
+Publications
+Robust chest X-ray classification under distribution shift. ISBI, 2026.
+Multimodal retrieval for clinical notes. arXiv, 2026.
+
+Research Experience
+Research Assistant, Medical Imaging Lab, Tribhuvan University, 2023 - 2025.
+Built and evaluated chest X-ray classification models under distribution shift.
+"""
 
 
 def _id(kind: str, key: str) -> UUID:
@@ -88,7 +121,7 @@ def _user(session: Session, email: str, password: str, full_name: str) -> User:
     return user
 
 
-def _seed_profile(session: Session, user: User) -> None:
+def _seed_profile(session: Session, user: User, cv_storage_dir: Path | None = None) -> None:
     _upsert(
         session,
         AcademicProfile,
@@ -251,6 +284,32 @@ def _seed_profile(session: Session, user: User) -> None:
             "version": "v3",
         },
     )
+
+    if cv_storage_dir is not None:
+        content = DEMO_CV_TEXT.encode("utf-8")
+        storage_key = f"{user.id.hex}/demo-cv.txt"
+        path = Path(cv_storage_dir) / storage_key
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+        parsed_id = _id("cv-parsed", user.email)
+        _upsert(
+            session,
+            CV,
+            parsed_id,
+            {
+                "user_id": user.id,
+                "file_url": f"/api/v1/me/cvs/{parsed_id}/download",
+                "version": "v4",
+                "original_filename": DEMO_CV_FILENAME,
+                "content_type": "text/plain",
+                "size_bytes": len(content),
+                "storage_key": storage_key,
+                "parse_status": "PARSED",
+                "parser_version": PARSER_VERSION,
+                "parsed_data": parse_cv(DEMO_CV_TEXT),
+                "text_content": DEMO_CV_TEXT,
+            },
+        )
 
 
 def _seed_applications(session: Session, user: User) -> None:
@@ -686,6 +745,7 @@ def seed_demo(
     email: str = DEMO_EMAIL,
     password: str = DEMO_PASSWORD,
     full_name: str = DEMO_NAME,
+    cv_storage_dir: Path | None = None,
 ) -> dict[str, int]:
     """Create or refresh the demo account and return row counts."""
     seed_database(session)
@@ -693,7 +753,7 @@ def seed_demo(
     user = _user(session, email, password, full_name)
     session.flush()
 
-    _seed_profile(session, user)
+    _seed_profile(session, user, cv_storage_dir)
     _seed_applications(session, user)
     _seed_outreach(session, user)
     _seed_saved(session, user)
