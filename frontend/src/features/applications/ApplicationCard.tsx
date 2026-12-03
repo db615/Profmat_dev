@@ -7,8 +7,10 @@ import { Tag } from '../../components/ui'
 import { payload } from '../../lib/form'
 import { fmtDate } from '../../lib/format'
 import { useApplicationsStore } from './store'
+import { useConfirm } from '../../components/feedback/confirmContext'
 
 export function ApplicationCard({ token, application, universityName, programName, show, err }: any) {
+  const confirm = useConfirm()
   const [open, setOpen] = useState(false)
   const details = useApplicationsStore(state => state.details[application.id])
   const notes = details?.notes ?? []
@@ -51,7 +53,12 @@ export function ApplicationCard({ token, application, universityName, programNam
   }
 
   const archive = async () => {
-    if (!window.confirm('Archive this application?')) return
+    const accepted = await confirm({
+      title: 'Archive this application?',
+      message: 'It will leave the active pipeline but remain in your records.',
+      confirmLabel: 'Archive application',
+    })
+    if (!accepted) return
     try {
       await persistArchive(token, application.id)
       show('Application archived')

@@ -10,11 +10,13 @@ import { payload } from '../../lib/form'
 import { fmtDate, formatBytes } from '../../lib/format'
 import * as api from '../../api/profmat'
 import { useProfileStore } from './store'
+import { useConfirm } from '../../components/feedback/confirmContext'
 
 export function ProfileTab() {
   const token = useToken()
   const show = useNoticeStore(state => state.show)
   const err = useNoticeStore(state => state.fail)
+  const confirm = useConfirm()
   const {
     academic,
     research,
@@ -140,7 +142,13 @@ export function ProfileTab() {
   }
 
   const removeCv = async (id: string) => {
-    if (!window.confirm('Delete this CV and its stored file?')) return
+    const accepted = await confirm({
+      title: 'Delete this CV?',
+      message: 'The uploaded file and any parsed preview will be removed.',
+      confirmLabel: 'Delete CV',
+      tone: 'danger',
+    })
+    if (!accepted) return
     try {
       await removeCvFile(token, id)
       if (selectedCvId === id) {

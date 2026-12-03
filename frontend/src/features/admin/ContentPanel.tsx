@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Panel, Empty, Tag } from '../../components/ui'
+import { useConfirm } from '../../components/feedback/confirmContext'
 import * as adminApi from './adminApi'
 import type { AdminAdvertisement, AdminInformation, AdminNews, AdminOpportunity, AdminUniversity } from './adminApi'
 
@@ -11,6 +12,7 @@ type Common = {
 }
 
 function NewsSection({ token, show, err }: Common) {
+  const confirm = useConfirm()
   const [rows, setRows] = useState<AdminNews[]>([])
   const [form, setForm] = useState({ title: '', category: '', content: '' })
 
@@ -54,7 +56,13 @@ function NewsSection({ token, show, err }: Common) {
   }
 
   const remove = async (item: AdminNews) => {
-    if (!window.confirm(`Delete "${item.title}"?`)) return
+    const accepted = await confirm({
+      title: 'Delete this news item?',
+      message: `"${item.title}" will be removed from the home page.`,
+      confirmLabel: 'Delete news',
+      tone: 'danger',
+    })
+    if (!accepted) return
     try {
       await adminApi.deleteNews(token, item.id)
       show('News deleted.')
@@ -123,6 +131,7 @@ function NewsSection({ token, show, err }: Common) {
 }
 
 function AdvertisementsSection({ token, show, err, universities }: Common & { universities: AdminUniversity[] }) {
+  const confirm = useConfirm()
   const [rows, setRows] = useState<AdminAdvertisement[]>([])
   const [form, setForm] = useState({ university_id: '', title: '', target_url: '' })
 
@@ -180,7 +189,13 @@ function AdvertisementsSection({ token, show, err, universities }: Common & { un
   }
 
   const remove = async (item: AdminAdvertisement) => {
-    if (!window.confirm(`Delete "${item.title}"?`)) return
+    const accepted = await confirm({
+      title: 'Delete this advertisement?',
+      message: `"${item.title}" and its click count will be removed.`,
+      confirmLabel: 'Delete advertisement',
+      tone: 'danger',
+    })
+    if (!accepted) return
     try {
       await adminApi.deleteAdvertisement(token, item.id)
       show('Advertisement deleted.')
@@ -260,6 +275,7 @@ function AdvertisementsSection({ token, show, err, universities }: Common & { un
 }
 
 function InformationSection({ token, show, err }: Common) {
+  const confirm = useConfirm()
   const [rows, setRows] = useState<AdminInformation[]>([])
   const [form, setForm] = useState({ title: '', category: '', content: '' })
 
@@ -303,7 +319,13 @@ function InformationSection({ token, show, err }: Common) {
   }
 
   const remove = async (item: AdminInformation) => {
-    if (!window.confirm(`Delete "${item.title}"?`)) return
+    const accepted = await confirm({
+      title: 'Delete this information item?',
+      message: `"${item.title}" will be removed from the home page.`,
+      confirmLabel: 'Delete item',
+      tone: 'danger',
+    })
+    if (!accepted) return
     try {
       await adminApi.deleteInformation(token, item.id)
       show('Information deleted.')
@@ -372,6 +394,7 @@ function InformationSection({ token, show, err }: Common) {
 }
 
 function OpportunitiesSection({ token, show, err, universities }: Common & { universities: AdminUniversity[] }) {
+  const confirm = useConfirm()
   const [rows, setRows] = useState<AdminOpportunity[]>([])
   const [form, setForm] = useState({ university_id: '', title: '', target_url: '' })
 
@@ -415,7 +438,13 @@ function OpportunitiesSection({ token, show, err, universities }: Common & { uni
   }
 
   const remove = async (item: AdminOpportunity) => {
-    if (!window.confirm(`Delete "${item.title}"?`)) return
+    const accepted = await confirm({
+      title: 'Delete this opportunity?',
+      message: `"${item.title}" and its click count will be removed.`,
+      confirmLabel: 'Delete opportunity',
+      tone: 'danger',
+    })
+    if (!accepted) return
     try {
       await adminApi.deleteOpportunity(token, item.id)
       show('Opportunity deleted.')

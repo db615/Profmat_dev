@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Panel, Empty } from '../../components/ui'
+import { useConfirm } from '../../components/feedback/confirmContext'
 import * as adminApi from './adminApi'
 import type {
   AdminCountry,
@@ -112,6 +113,7 @@ function CrudSection<T>({
   onChanged,
   canEdit = true,
 }: CrudSectionProps<T>) {
+  const confirm = useConfirm()
   const [rows, setRows] = useState<T[]>([])
   const [form, setForm] = useState<Record<string, string>>(() => blankForm(fields))
   const [editingId, setEditingId] = useState('')
@@ -172,7 +174,13 @@ function CrudSection<T>({
   }
 
   const removeRow = async (row: T) => {
-    if (!window.confirm(`Delete this ${singular.toLowerCase()}?`)) return
+    const accepted = await confirm({
+      title: `Delete this ${singular.toLowerCase()}?`,
+      message: 'This action cannot be undone.',
+      confirmLabel: `Delete ${singular.toLowerCase()}`,
+      tone: 'danger',
+    })
+    if (!accepted) return
     setBusy(true)
     try {
       await remove(token, row)

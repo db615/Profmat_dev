@@ -7,8 +7,10 @@ import { Tag } from '../../components/ui'
 import { payload } from '../../lib/form'
 import { fmtDate } from '../../lib/format'
 import { useOutreachStore } from './store'
+import { useConfirm } from '../../components/feedback/confirmContext'
 
 export function OutreachCard({ token, thread, professorName, professorUniversity, show, err }: any) {
+  const confirm = useConfirm()
   const [open, setOpen] = useState(false)
   const details = useOutreachStore(state => state.details[thread.id])
   const emails = details?.emails ?? []
@@ -46,7 +48,13 @@ export function OutreachCard({ token, thread, professorName, professorUniversity
   }
 
   const remove = async () => {
-    if (!window.confirm('Delete this outreach thread?')) return
+    const accepted = await confirm({
+      title: 'Delete this outreach thread?',
+      message: 'The emails, history, and checklist for this thread will be removed.',
+      confirmLabel: 'Delete thread',
+      tone: 'danger',
+    })
+    if (!accepted) return
     try {
       await removeThread(token, thread.id)
       show('Outreach deleted')

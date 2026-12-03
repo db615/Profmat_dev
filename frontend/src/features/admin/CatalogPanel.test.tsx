@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { CatalogPanel } from './CatalogPanel'
+import { ConfirmProvider } from '../../components/feedback/ConfirmProvider'
 import * as adminApi from './adminApi'
 
 vi.mock('./adminApi', () => ({
@@ -103,7 +104,11 @@ it('renders the catalog panels and creates a country', async () => {
     living_cost: null,
   })
 
-  render(<CatalogPanel token="token" show={show} err={err} />)
+  render(
+    <ConfirmProvider>
+      <CatalogPanel token="token" show={show} err={err} />
+    </ConfirmProvider>,
+  )
 
   expect(await screen.findByText('United States')).toBeTruthy()
   expect(screen.getByText('Programmes')).toBeTruthy()
@@ -142,7 +147,11 @@ it('loads publications for the selected professor', async () => {
     },
   ])
 
-  render(<CatalogPanel token="token" show={show} err={err} />)
+  render(
+    <ConfirmProvider>
+      <CatalogPanel token="token" show={show} err={err} />
+    </ConfirmProvider>,
+  )
 
   expect(await screen.findByText('Notes on the Analytical Engine')).toBeTruthy()
   expect(adminApi.getPublications).toHaveBeenCalledWith('token', 'prof1')

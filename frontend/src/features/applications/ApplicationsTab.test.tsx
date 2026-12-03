@@ -4,6 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ApplicationsTab } from './ApplicationsTab'
+import { ConfirmProvider } from '../../components/feedback/ConfirmProvider'
 import * as api from '../../api/profmat'
 import { useApplicationsStore } from './store'
 
@@ -39,7 +40,9 @@ it('renders applications as dossiers with humanised stages', async () => {
 
   render(
     <MemoryRouter initialEntries={['/applications']}>
-      <ApplicationsTab />
+      <ConfirmProvider>
+        <ApplicationsTab />
+      </ConfirmProvider>
     </MemoryRouter>,
   )
 
@@ -55,7 +58,9 @@ it('shows a quiet empty state instead of an empty ledger', async () => {
 
   render(
     <MemoryRouter initialEntries={['/applications']}>
-      <ApplicationsTab />
+      <ConfirmProvider>
+        <ApplicationsTab />
+      </ConfirmProvider>
     </MemoryRouter>,
   )
 

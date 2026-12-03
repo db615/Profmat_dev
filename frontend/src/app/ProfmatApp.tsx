@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
-import { CheckCircle2, LogOut, Search } from 'lucide-react'
+import { LogOut, Search } from 'lucide-react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { navItems, paths, tabForPath } from './navigation'
 import type { NavGroup, Tab } from './navigation'
-import { useNoticeStore, useSessionStore } from './store'
+import { useSessionStore } from './store'
+import { useConfirm } from '../components/feedback/confirmContext'
 import { PageHeader, Panel } from '../components/ui'
 import { AdminTab } from '../features/admin/AdminTab'
 import { ApplicationsTab } from '../features/applications/ApplicationsTab'
@@ -44,9 +45,7 @@ export default function ProfmatApp({ onLogout }: { onLogout: () => void }) {
   const navigate = useNavigate()
   const location = useLocation()
   const session = useSessionStore(state => state.session)
-  const notice = useNoticeStore(state => state.notice)
-  const error = useNoticeStore(state => state.error)
-  const clearNotices = useNoticeStore(state => state.clear)
+  const confirm = useConfirm()
   const activeTab = tabForPath(location.pathname)
   const previousTab = useRef<Tab | null>(activeTab)
   const isAdmin = session?.user.role === 'ADMIN'
@@ -68,13 +67,23 @@ export default function ProfmatApp({ onLogout }: { onLogout: () => void }) {
   useEffect(() => {
     if (previousTab.current === activeTab) return
     previousTab.current = activeTab
-    clearNotices()
     window.scrollTo({ top: 0 })
-  }, [activeTab, clearNotices])
+  }, [activeTab])
 
   if (!session) return null
 
   const go = (tab: Tab) => navigate(paths[tab])
+
+  const signOut = async () => {
+    const accepted = await confirm({
+      title: 'Sign out of PROFMAT?',
+      message: 'You will need to sign in again to reach your applications and outreach.',
+      confirmLabel: 'Sign out',
+    })
+    if (!accepted) return
+    onLogout()
+    navigate('/', { replace: true })
+  }
 
   const navButton = (item: typeof navItems[number]) => {
     const Icon = item.icon
@@ -122,13 +131,7 @@ export default function ProfmatApp({ onLogout }: { onLogout: () => void }) {
               <span className="user-role">{isAdmin ? 'Administrator' : 'Student'}</span>
             </div>
           </div>
-          <button
-            className="rail-signout"
-            onClick={() => {
-              onLogout()
-              navigate('/', { replace: true })
-            }}
-          >
+          <button className="rail-signout" onClick={signOut}>
             <span>Sign out</span>
             <LogOut size={14} aria-hidden="true" />
           </button>
@@ -159,17 +162,6 @@ export default function ProfmatApp({ onLogout }: { onLogout: () => void }) {
         </nav>
 
         <main className="page">
-          {error && (
-            <div className="form-alert error" role="alert">
-              <span>{error}</span>
-            </div>
-          )}
-          {notice && (
-            <div className="form-alert notice" role="status">
-              <CheckCircle2 size={16} aria-hidden="true" />
-              <span>{notice}</span>
-            </div>
-          )}
           <Routes>
             <Route path="/" element={<Navigate to={paths.dashboard} replace />} />
             <Route path={paths.dashboard} element={<Dashboard />} />

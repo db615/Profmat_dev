@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Session } from '../api/auth'
+import { toast } from '../components/feedback/toastStore'
 
 type SessionState = {
   session: Session | null
@@ -32,12 +33,13 @@ export const useNoticeStore = create<NoticeState>((set, get) => ({
   show: message => {
     window.clearTimeout(noticeTimer)
     set({ notice: message, error: '' })
+    toast.success(message)
     noticeTimer = window.setTimeout(() => get().clear(), 3000)
   },
-  fail: failure =>
-    set({
-      notice: '',
-      error: failure instanceof Error ? failure.message : 'Something went wrong',
-    }),
+  fail: failure => {
+    const message = failure instanceof Error ? failure.message : 'Something went wrong'
+    set({ notice: '', error: message })
+    toast.error(message)
+  },
   clear: () => set({ notice: '', error: '' }),
 }))

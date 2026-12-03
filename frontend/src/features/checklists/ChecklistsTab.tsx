@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { PageHeader, Panel, Empty, Tag } from '../../components/ui'
 import { labelFor } from '../../app/constants'
 import { useNoticeStore, useToken } from '../../app/store'
+import { useConfirm } from '../../components/feedback/confirmContext'
 import { payload } from '../../lib/form'
 import { fmtDate } from '../../lib/format'
 import { useApplicationsStore } from '../applications/store'
@@ -15,6 +16,7 @@ export function ChecklistsTab() {
   const token = useToken()
   const show = useNoticeStore(state => state.show)
   const err = useNoticeStore(state => state.fail)
+  const confirm = useConfirm()
   const {
     lists,
     load: loadChecklists,
@@ -97,7 +99,13 @@ export function ChecklistsTab() {
   }
 
   const removeList = async (checklistId: string) => {
-    if (!window.confirm('Delete this checklist?')) return
+    const accepted = await confirm({
+      title: 'Delete this checklist?',
+      message: 'Its tasks will be removed from your pipeline.',
+      confirmLabel: 'Delete checklist',
+      tone: 'danger',
+    })
+    if (!accepted) return
     try {
       await removeChecklist(token, checklistId)
       show('Checklist deleted')
