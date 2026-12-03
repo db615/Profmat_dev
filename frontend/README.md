@@ -26,13 +26,23 @@ src/
     ProfmatApp.tsx         Header, app shell, routes, notices
     navigation.ts          Route paths, tab ids, nav items
     store.ts               Session and notice stores (zustand)
+    asyncState.ts          Shared load status and error-message helpers
+    workspace.ts           Clears feature stores when the session ends
     constants.ts           Shared stage lists
   components/ui.tsx        Panel, Empty, Tag, ScoreBar
   features/                One folder per tab
     auth/                  AuthGate, PasswordField, GoogleSignIn
     dashboard/ professors/ universities/ matches/
     applications/ outreach/ checklists/ strategy/ profile/ countries/
-    admin/                 Admin console (API client + users, professors, content panels)
+    professors/store.ts    Catalogue, dossier, and saved-professor state
+    profile/store.ts       Profile, CV, degree, score, experience, publication state
+    catalog/store.ts       Home, country, university, and visa state
+    matches/store.ts       Professor and university match state
+    applications/store.ts  Application ledger, programme catalogue, dossier details
+    outreach/store.ts      Outreach threads, professor picker, and thread details
+    checklists/store.ts    Checklist lists, items, status, and completion
+    strategy/store.ts      Strategy plans and recommendation actions
+    admin/                 Admin console (API client + users, professors, catalog, content panels)
   lib/                     Formatting and form helpers
   styles/                  Global and app CSS
 ```
@@ -172,7 +182,7 @@ docker compose logs -f frontend
 docker compose ps
 ```
 
-The frontend build runs lint, 21 API-client and Google-button tests, TypeScript checks, and the Vite
+The frontend build runs lint, 62 store, API-client, and component tests, TypeScript checks, and the Vite
 production build. Rebuild after changing source. Run `docker compose down` in
 `frontend/` to stop only the frontend; the backend and database keep running. To stop
 everything, stop the frontend first, then run `docker compose down` in `backend/`.

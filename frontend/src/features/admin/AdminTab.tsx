@@ -7,10 +7,18 @@ import { useNoticeStore, useToken } from '../../app/store'
 import { UsersPanel } from './UsersPanel'
 import { ProfessorsPanel } from './ProfessorsPanel'
 import { ContentPanel } from './ContentPanel'
+import { CatalogPanel } from './CatalogPanel'
 
 const sections = [
   { id: 'admin-users', label: 'Users' },
   { id: 'admin-professors', label: 'Professors' },
+  { id: 'admin-countries', label: 'Countries' },
+  { id: 'admin-universities', label: 'Universities' },
+  { id: 'admin-departments', label: 'Departments' },
+  { id: 'admin-programs', label: 'Programmes' },
+  { id: 'admin-funding', label: 'Funding' },
+  { id: 'admin-visas', label: 'Visas' },
+  { id: 'admin-professor-details', label: 'Publications & interests' },
   { id: 'admin-news', label: 'News' },
   { id: 'admin-ads', label: 'Advertisements' },
   { id: 'admin-information', label: 'Information' },
@@ -65,6 +73,9 @@ export function AdminTab() {
       </div>
       <div id="admin-professors" className="admin-section">
         <ProfessorsPanel token={token} show={show} err={err} />
+      </div>
+      <div className="admin-section">
+        <CatalogPanel token={token} show={show} err={err} />
       </div>
       <ContentPanel token={token} show={show} err={err} />
     </div>

@@ -5,6 +5,9 @@ Role-gated console shown only when `session.user.role === 'ADMIN'`.
 - `AdminTab.tsx` — shell, summary cards, and panel layout.
 - `UsersPanel.tsx` — search accounts, promote/demote, enable/disable, delete.
 - `ProfessorsPanel.tsx` — create, verify, hide, archive, restore, delete professors.
+- `CatalogPanel.tsx` — create, edit, and delete countries, universities, departments,
+  programmes, funding, and visas; manage a professor's publications and research
+  interests.
 - `ContentPanel.tsx` — news, advertisements, important information, featured
   opportunities, including click counters.
 - `adminApi.ts` — admin-only endpoints, kept separate from student APIs.

@@ -17,7 +17,71 @@ export type AdminUniversity = {
   id: string
   name: string
   country_code: string
+  website?: string | null
   ranking?: string | null
+  description?: string | null
+}
+
+export type AdminCountry = {
+  country_code: string
+  name: string
+  study_information: string | null
+  living_cost: string | null
+}
+
+export type AdminDepartment = {
+  id: string
+  university_id: string
+  name: string
+  description: string | null
+}
+
+export type AdminProgram = {
+  id: string
+  university_id: string
+  name: string
+  degree_level: string | null
+  field_of_study: string | null
+  admission_requirements: string | null
+  application_deadline: string | null
+  application_url: string | null
+}
+
+export type AdminFunding = {
+  id: string
+  university_id: string | null
+  title: string
+  funding_type: string | null
+  eligibility: string | null
+  amount: string | null
+  deadline: string | null
+  application_url: string | null
+}
+
+export type AdminVisa = {
+  id: string
+  country_code: string
+  visa_type: string | null
+  requirements: string | null
+  processing_time: string | null
+  last_updated: string
+}
+
+export type AdminPublication = {
+  id: string
+  professor_id: string
+  title: string
+  venue: string | null
+  year: number | null
+  url: string | null
+  doi: string | null
+  status: string | null
+}
+
+export type AdminResearchInterest = {
+  id: string
+  professor_id: string
+  name: string
 }
 
 export type AdminProfessor = {
@@ -110,8 +174,96 @@ export const deleteUser = (token: string, id: string) =>
   request<{ status: string }>(`/api/v1/admin/users/${id}`, { method: 'DELETE' }, token)
 
 // Catalog
+export const getCountries = (token: string, params: Query = {}) =>
+  request<Page<AdminCountry>>(`/api/v1/admin/countries${query(params)}`, {}, token)
+export const createCountry = (token: string, data: Record<string, unknown>) =>
+  request<AdminCountry>('/api/v1/admin/countries', { method: 'POST', body: JSON.stringify(data) }, token)
+export const updateCountry = (token: string, countryCode: string, data: Record<string, unknown>) =>
+  request<AdminCountry>(
+    `/api/v1/admin/countries/${encodeURIComponent(countryCode)}`,
+    { method: 'PATCH', body: JSON.stringify(data) },
+    token,
+  )
+export const deleteCountry = (token: string, countryCode: string) =>
+  request<{ status: string }>(
+    `/api/v1/admin/countries/${encodeURIComponent(countryCode)}`,
+    { method: 'DELETE' },
+    token,
+  )
+
 export const getUniversities = (token: string, params: Query = {}) =>
   request<Page<AdminUniversity>>(`/api/v1/admin/universities${query(params)}`, {}, token)
+export const createUniversity = (token: string, data: Record<string, unknown>) =>
+  request<AdminUniversity>('/api/v1/admin/universities', { method: 'POST', body: JSON.stringify(data) }, token)
+export const updateUniversity = (token: string, id: string, data: Record<string, unknown>) =>
+  request<AdminUniversity>(`/api/v1/admin/universities/${id}`, { method: 'PATCH', body: JSON.stringify(data) }, token)
+export const deleteUniversity = (token: string, id: string) =>
+  request<{ status: string }>(`/api/v1/admin/universities/${id}`, { method: 'DELETE' }, token)
+
+export const getDepartments = (token: string, params: Query = {}) =>
+  request<Page<AdminDepartment>>(`/api/v1/admin/departments${query(params)}`, {}, token)
+export const createDepartment = (token: string, data: Record<string, unknown>) =>
+  request<AdminDepartment>('/api/v1/admin/departments', { method: 'POST', body: JSON.stringify(data) }, token)
+export const updateDepartment = (token: string, id: string, data: Record<string, unknown>) =>
+  request<AdminDepartment>(`/api/v1/admin/departments/${id}`, { method: 'PATCH', body: JSON.stringify(data) }, token)
+export const deleteDepartment = (token: string, id: string) =>
+  request<{ status: string }>(`/api/v1/admin/departments/${id}`, { method: 'DELETE' }, token)
+
+export const getPrograms = (token: string, params: Query = {}) =>
+  request<Page<AdminProgram>>(`/api/v1/admin/programs${query(params)}`, {}, token)
+export const createProgram = (token: string, data: Record<string, unknown>) =>
+  request<AdminProgram>('/api/v1/admin/programs', { method: 'POST', body: JSON.stringify(data) }, token)
+export const updateProgram = (token: string, id: string, data: Record<string, unknown>) =>
+  request<AdminProgram>(`/api/v1/admin/programs/${id}`, { method: 'PATCH', body: JSON.stringify(data) }, token)
+export const deleteProgram = (token: string, id: string) =>
+  request<{ status: string }>(`/api/v1/admin/programs/${id}`, { method: 'DELETE' }, token)
+
+export const getFunding = (token: string, params: Query = {}) =>
+  request<Page<AdminFunding>>(`/api/v1/admin/funding${query(params)}`, {}, token)
+export const createFunding = (token: string, data: Record<string, unknown>) =>
+  request<AdminFunding>('/api/v1/admin/funding', { method: 'POST', body: JSON.stringify(data) }, token)
+export const updateFunding = (token: string, id: string, data: Record<string, unknown>) =>
+  request<AdminFunding>(`/api/v1/admin/funding/${id}`, { method: 'PATCH', body: JSON.stringify(data) }, token)
+export const deleteFunding = (token: string, id: string) =>
+  request<{ status: string }>(`/api/v1/admin/funding/${id}`, { method: 'DELETE' }, token)
+
+export const getVisas = (token: string, params: Query = {}) =>
+  request<Page<AdminVisa>>(`/api/v1/admin/visas${query(params)}`, {}, token)
+export const createVisa = (token: string, data: Record<string, unknown>) =>
+  request<AdminVisa>('/api/v1/admin/visas', { method: 'POST', body: JSON.stringify(data) }, token)
+export const updateVisa = (token: string, id: string, data: Record<string, unknown>) =>
+  request<AdminVisa>(`/api/v1/admin/visas/${id}`, { method: 'PATCH', body: JSON.stringify(data) }, token)
+export const deleteVisa = (token: string, id: string) =>
+  request<{ status: string }>(`/api/v1/admin/visas/${id}`, { method: 'DELETE' }, token)
+
+export const getPublications = (token: string, professorId: string) =>
+  request<AdminPublication[]>(`/api/v1/admin/professors/${professorId}/publications`, {}, token)
+export const createPublication = (token: string, professorId: string, data: Record<string, unknown>) =>
+  request<AdminPublication>(
+    `/api/v1/admin/professors/${professorId}/publications`,
+    { method: 'POST', body: JSON.stringify(data) },
+    token,
+  )
+export const updatePublication = (token: string, id: string, data: Record<string, unknown>) =>
+  request<AdminPublication>(`/api/v1/admin/publications/${id}`, { method: 'PATCH', body: JSON.stringify(data) }, token)
+export const deletePublication = (token: string, id: string) =>
+  request<{ status: string }>(`/api/v1/admin/publications/${id}`, { method: 'DELETE' }, token)
+
+export const getResearchInterests = (token: string, professorId: string) =>
+  request<AdminResearchInterest[]>(
+    `/api/v1/admin/professors/${professorId}/research-interests`,
+    {},
+    token,
+  )
+export const createResearchInterest = (token: string, professorId: string, data: Record<string, unknown>) =>
+  request<AdminResearchInterest>(
+    `/api/v1/admin/professors/${professorId}/research-interests`,
+    { method: 'POST', body: JSON.stringify(data) },
+    token,
+  )
+export const deleteResearchInterest = (token: string, id: string) =>
+  request<{ status: string }>(`/api/v1/admin/research-interests/${id}`, { method: 'DELETE' }, token)
+
 export const getProfessors = (token: string, params: Query = {}) =>
   request<Page<AdminProfessor>>(`/api/v1/admin/professors${query(params)}`, {}, token)
 export const createProfessor = (token: string, data: Record<string, unknown>) =>

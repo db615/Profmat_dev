@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useShallow } from 'zustand/react/shallow'
 import { APPLICATION_STAGES, labelFor } from '../../app/constants'
 import { paths } from '../../app/navigation'
 import { useNoticeStore, useToken } from '../../app/store'
 import { PageHeader, Empty, Tag } from '../../components/ui'
 import { ApplicationCard } from './ApplicationCard'
 import { payload } from '../../lib/form'
-import * as api from '../../api/profmat'
+import { useApplicationsStore } from './store'
 
 export function ApplicationsTab() {
   const token = useToken()
@@ -19,28 +20,26 @@ export function ApplicationsTab() {
   const navigate = useNavigate()
   const seedUniversityId = searchParams.get('university') || ''
   const isNew = location.pathname.endsWith('/new')
-  const [applications, setApplications] = useState<any[]>([])
-  const [universities, setUniversities] = useState<any[]>([])
-  const [programsByUniversity, setProgramsByUniversity] = useState<Record<string, any[]>>({})
+  const {
+    applications,
+    universities,
+    programsByUniversity,
+    load,
+    create: createApplication,
+  } = useApplicationsStore(useShallow(state => ({
+    applications: state.applications,
+    universities: state.universities,
+    programsByUniversity: state.programsByUniversity,
+    load: state.load,
+    create: state.create,
+  })))
   const [universityId, setUniversityId] = useState('')
   const [programId, setProgramId] = useState('')
   const [composeOpen, setComposeOpen] = useState(false)
 
-  const load = () => api.getApplications(token).then(setApplications).catch(err)
-
   useEffect(() => {
-    load()
-    api
-      .getUniversities()
-      .then(async list => {
-        setUniversities(list)
-        const pairs = await Promise.all(
-          list.map(async (item: any) => [item.id, await api.getPrograms(item.id)] as const),
-        )
-        setProgramsByUniversity(Object.fromEntries(pairs) as Record<string, any[]>)
-      })
-      .catch(err)
-  }, [token])
+    void load(token).catch(err)
+  }, [token, load, err])
 
   useEffect(() => {
     if (isNew || seedUniversityId) {
@@ -60,11 +59,10 @@ export function ApplicationsTab() {
     const form = event.currentTarget
     const data = payload(form)
     try {
-      await api.createApplication(token, data)
+      await createApplication(token, data)
       show('Application created')
       form.reset()
       setProgramId('')
-      load()
       if (isNew) navigate(paths.applications, { replace: true })
     } catch (e) {
       err(e)
@@ -180,7 +178,6 @@ export function ApplicationsTab() {
             programName={programName(item.course_program_id)}
             show={show}
             err={err}
-            onChanged={load}
           />
         ))}
       </div>

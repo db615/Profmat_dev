@@ -1,34 +1,40 @@
 import { useEffect, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { PageHeader, Empty, Tag } from '../../components/ui'
 import { useNoticeStore } from '../../app/store'
 import { revealDetail } from '../../lib/format'
-import * as api from '../../api/profmat'
+import { useCatalogStore } from '../catalog/store'
 
 export function CountriesTab() {
   const err = useNoticeStore(state => state.fail)
-  const [countries, setCountries] = useState<any[]>([])
+  const { countries, visas, loadCountries, loadVisas } = useCatalogStore(useShallow(state => ({
+    countries: state.countries,
+    visas: state.visas,
+    loadCountries: state.loadCountries,
+    loadVisas: state.loadVisas,
+  })))
   const [selected, setSelected] = useState('')
-  const [visas, setVisas] = useState<any[]>([])
+  const activeCode = selected || countries[0]?.country_code || ''
+  const country = countries.find((item: any) => item.country_code === activeCode)
+  const visaList = visas[activeCode] || []
 
   useEffect(() => {
-    api.getCountries().then(setCountries).catch(err)
-  }, [])
+    void loadCountries().catch(err)
+  }, [loadCountries, err])
 
   useEffect(() => {
-    if (!selected && countries.length > 0) void loadVisas(countries[0].country_code, false)
-  }, [countries])
+    if (activeCode) void loadVisas(activeCode).catch(err)
+  }, [activeCode, loadVisas, err])
 
-  const loadVisas = async (code: string, reveal = true) => {
+  const selectCountry = async (code: string) => {
     setSelected(code)
-    if (reveal) revealDetail()
+    revealDetail()
     try {
-      setVisas(await api.getVisas(code))
+      await loadVisas(code)
     } catch (e) {
       err(e)
     }
   }
-
-  const country = countries.find((item: any) => item.country_code === selected)
 
   return (
     <div className="stack">
@@ -50,9 +56,9 @@ export function CountriesTab() {
             {countries.map((item: any) => (
               <button
                 key={item.country_code}
-                className={`record ${selected === item.country_code ? 'is-selected' : ''}`}
-                aria-pressed={selected === item.country_code}
-                onClick={() => void loadVisas(item.country_code)}
+                className={`record ${activeCode === item.country_code ? 'is-selected' : ''}`}
+                aria-pressed={activeCode === item.country_code}
+                onClick={() => void selectCountry(item.country_code)}
               >
                 <span className="record-main">
                   <span className="record-title">{item.name}</span>
@@ -90,8 +96,8 @@ export function CountriesTab() {
 
                 <div className="detail-section">
                   <h3>Visa routes</h3>
-                  {visas.length === 0 && <p className="muted">No visa details listed for this country.</p>}
-                  {visas.map((item: any) => (
+                  {visaList.length === 0 && <p className="muted">No visa details listed for this country.</p>}
+                  {visaList.map((item: any) => (
                     <div key={item.id} className="list-row">
                       <div>
                         <strong>{item.visa_type}</strong>

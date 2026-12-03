@@ -1,44 +1,50 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { APPLICATION_STAGES, DOCUMENT_TYPES, labelFor } from '../../app/constants'
 import { Tag } from '../../components/ui'
 import { payload } from '../../lib/form'
 import { fmtDate } from '../../lib/format'
-import * as api from '../../api/profmat'
+import { useApplicationsStore } from './store'
 
-export function ApplicationCard({ token, application, universityName, programName, show, err, onChanged }: any) {
+export function ApplicationCard({ token, application, universityName, programName, show, err }: any) {
   const [open, setOpen] = useState(false)
-  const [notes, setNotes] = useState<any[]>([])
-  const [documents, setDocuments] = useState<any[]>([])
-  const [history, setHistory] = useState<any[]>([])
-  const [checklists, setChecklists] = useState<any[]>([])
-
-  const loadDetails = () => {
-    Promise.all([
-      api.getApplicationNotes(token, application.id),
-      api.getApplicationDocuments(token, application.id),
-      api.getApplicationHistory(token, application.id),
-      api.getApplicationChecklist(token, application.id),
-    ])
-      .then(([noteList, documentList, historyList, checklistList]) => {
-        setNotes(noteList)
-        setDocuments(documentList)
-        setHistory(historyList)
-        setChecklists(checklistList)
-      })
-      .catch(err)
-  }
+  const details = useApplicationsStore(state => state.details[application.id])
+  const notes = details?.notes ?? []
+  const documents = details?.documents ?? []
+  const history = details?.history ?? []
+  const checklists = details?.checklists ?? []
+  const {
+    loadDetails,
+    updateStage: persistStage,
+    archive: persistArchive,
+    addNote: persistNote,
+    removeNote: discardNote,
+    addDocument: persistDocument,
+    removeDocument: discardDocument,
+    createChecklist: persistChecklist,
+    completeItem: persistComplete,
+  } = useApplicationsStore(useShallow(state => ({
+    loadDetails: state.loadDetails,
+    updateStage: state.updateStage,
+    archive: state.archive,
+    addNote: state.addNote,
+    removeNote: state.removeNote,
+    addDocument: state.addDocument,
+    removeDocument: state.removeDocument,
+    createChecklist: state.createChecklist,
+    completeItem: state.completeItem,
+  })))
 
   useEffect(() => {
-    if (open) loadDetails()
-  }, [open, application.id])
+    if (open) void loadDetails(token, application.id).catch(err)
+  }, [open, application.id, token, loadDetails, err])
 
   const changeStage = async (stage: string) => {
     try {
-      await api.updateApplicationStage(token, application.id, { stage })
+      await persistStage(token, application.id, stage)
       show('Stage updated')
-      onChanged()
     } catch (e) {
       err(e)
     }
@@ -47,9 +53,8 @@ export function ApplicationCard({ token, application, universityName, programNam
   const archive = async () => {
     if (!window.confirm('Archive this application?')) return
     try {
-      await api.archiveApplication(token, application.id)
+      await persistArchive(token, application.id)
       show('Application archived')
-      onChanged()
     } catch (e) {
       err(e)
     }
@@ -60,9 +65,8 @@ export function ApplicationCard({ token, application, universityName, programNam
     const form = event.currentTarget
     const body = String(new FormData(form).get('body') || '')
     try {
-      await api.addApplicationNote(token, application.id, { body })
+      await persistNote(token, application.id, body)
       form.reset()
-      loadDetails()
       show('Note added')
     } catch (e) {
       err(e)
@@ -71,8 +75,7 @@ export function ApplicationCard({ token, application, universityName, programNam
 
   const removeNote = async (noteId: string) => {
     try {
-      await api.deleteApplicationNote(token, application.id, noteId)
-      loadDetails()
+      await discardNote(token, application.id, noteId)
     } catch (e) {
       err(e)
     }
@@ -83,9 +86,8 @@ export function ApplicationCard({ token, application, universityName, programNam
     const form = event.currentTarget
     const data = payload(form)
     try {
-      await api.addApplicationDocument(token, application.id, data)
+      await persistDocument(token, application.id, data)
       form.reset()
-      loadDetails()
       show('Document added')
     } catch (e) {
       err(e)
@@ -94,8 +96,7 @@ export function ApplicationCard({ token, application, universityName, programNam
 
   const removeDocument = async (documentId: string) => {
     try {
-      await api.deleteApplicationDocument(token, application.id, documentId)
-      loadDetails()
+      await discardDocument(token, application.id, documentId)
     } catch (e) {
       err(e)
     }
@@ -103,12 +104,7 @@ export function ApplicationCard({ token, application, universityName, programNam
 
   const createChecklist = async () => {
     try {
-      await api.createChecklist(token, {
-        university_application_id: application.id,
-        title: `${programName} checklist`,
-        checklist_type: 'APPLICATION',
-      })
-      loadDetails()
+      await persistChecklist(token, application.id, `${programName} checklist`)
       show('Checklist created')
     } catch (e) {
       err(e)
@@ -117,8 +113,7 @@ export function ApplicationCard({ token, application, universityName, programNam
 
   const completeItem = async (checklistId: string, itemId: string) => {
     try {
-      await api.completeChecklistItem(token, checklistId, itemId)
-      loadDetails()
+      await persistComplete(token, application.id, checklistId, itemId)
     } catch (e) {
       err(e)
     }

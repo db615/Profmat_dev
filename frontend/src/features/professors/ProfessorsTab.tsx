@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowRight, Bookmark, Mail, Search, Trash2 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
+import { useShallow } from 'zustand/react/shallow'
 import { PageHeader, Panel, Empty, Tag, ScoreBar } from '../../components/ui'
 import { fmtDate, chips, revealDetail } from '../../lib/format'
 import { paths } from '../../app/navigation'
 import { useNoticeStore, useToken } from '../../app/store'
 import * as api from '../../api/profmat'
+import { useProfessorStore } from './store'
 
 export function ProfessorsTab() {
   const token = useToken()
@@ -14,62 +16,74 @@ export function ProfessorsTab() {
   const err = useNoticeStore(state => state.fail)
   const { professorId } = useParams()
   const navigate = useNavigate()
-  const [filters, setFilters] = useState<any>({ countries: [], universities: [] })
-  const [q, setQ] = useState('')
-  const [submitted, setSubmitted] = useState('')
-  const [country, setCountry] = useState('')
-  const [university, setUniversity] = useState('')
-  const [list, setList] = useState<any[]>([])
-  const [total, setTotal] = useState(0)
-  const [selectedId, setSelectedId] = useState('')
-  const [detail, setDetail] = useState<any>(null)
-  const [match, setMatch] = useState<any>(null)
-  const [opportunities, setOpportunities] = useState<any>({ funding: [], programs: [] })
-  const [related, setRelated] = useState<any[]>([])
-  const [saved, setSaved] = useState<any[]>([])
-
-  const loadSaved = () => api.getSavedProfessors(token).then(setSaved).catch(() => {})
+  const {
+    filters,
+    q,
+    country,
+    university,
+    submitted,
+    items,
+    total,
+    selectedId,
+    detail,
+    match,
+    opportunities,
+    related,
+    saved,
+    setQ,
+    submitQuery,
+    setCountry,
+    setUniversity,
+    setSelectedId,
+    loadFilters,
+    fetchList,
+    loadDetail,
+    loadSaved,
+    save: persistSave,
+    unsave: persistUnsave,
+  } = useProfessorStore(useShallow(state => ({
+    filters: state.filters,
+    q: state.q,
+    country: state.country,
+    university: state.university,
+    submitted: state.submitted,
+    items: state.items,
+    total: state.total,
+    selectedId: state.selectedId,
+    detail: state.detail,
+    match: state.match,
+    opportunities: state.opportunities,
+    related: state.related,
+    saved: state.saved,
+    setQ: state.setQ,
+    submitQuery: state.submitQuery,
+    setCountry: state.setCountry,
+    setUniversity: state.setUniversity,
+    setSelectedId: state.setSelectedId,
+    loadFilters: state.loadFilters,
+    fetchList: state.fetchList,
+    loadDetail: state.loadDetail,
+    loadSaved: state.loadSaved,
+    save: state.save,
+    unsave: state.unsave,
+  })))
 
   useEffect(() => {
-    api.getProfessorFilters().then(setFilters).catch(() => {})
-    loadSaved()
-  }, [token])
+    void loadFilters().catch(() => {})
+    void loadSaved(token)
+  }, [token, loadFilters, loadSaved])
 
   useEffect(() => {
-    api
-      .searchProfessors({ q: submitted, country_code: country, university_id: university, limit: 50 })
-      .then(result => {
-        setList(result.items)
-        setTotal(result.total)
-        setSelectedId(current => current || result.items[0]?.id || '')
-      })
-      .catch(err)
-  }, [submitted, country, university])
+    void fetchList().catch(err)
+  }, [submitted, country, university, fetchList, err])
 
   useEffect(() => {
     if (professorId) setSelectedId(professorId)
-  }, [professorId])
+  }, [professorId, setSelectedId])
 
   useEffect(() => {
-    if (!selectedId) {
-      setDetail(null)
-      setMatch(null)
-      return
-    }
-    Promise.all([
-      api.getProfessor(selectedId),
-      api.getProfessorMatchDetails(selectedId, token),
-      api.getProfessorOpportunities(selectedId),
-      api.getRelatedProfessors(selectedId),
-    ])
-      .then(([professor, score, opps, relatives]) => {
-        setDetail(professor)
-        setMatch(score)
-        setOpportunities(opps)
-        setRelated(relatives)
-      })
-      .catch(err)
-  }, [selectedId, token])
+    void loadDetail(selectedId, token).catch(err)
+  }, [selectedId, token, loadDetail, err])
 
   useEffect(() => {
     if (professorId && detail) revealDetail()
@@ -77,9 +91,8 @@ export function ProfessorsTab() {
 
   const save = async () => {
     try {
-      await api.saveProfessor(token, { professor_id: selectedId })
+      await persistSave(token, selectedId)
       show('Professor saved')
-      loadSaved()
     } catch (e) {
       err(e)
     }
@@ -87,9 +100,8 @@ export function ProfessorsTab() {
 
   const unsave = async (id: string) => {
     try {
-      await api.deleteSavedProfessor(token, id)
+      await persistUnsave(token, id)
       show('Removed from saved professors')
-      loadSaved()
     } catch (e) {
       err(e)
     }
@@ -122,7 +134,7 @@ export function ProfessorsTab() {
         className="filter-bar"
         onSubmit={(event: FormEvent<HTMLFormElement>) => {
           event.preventDefault()
-          setSubmitted(q.trim())
+          submitQuery()
         }}
       >
         <div className="filter-search">
@@ -159,11 +171,11 @@ export function ProfessorsTab() {
         <div className="catalogue-list">
           <div className="list-head">
             <span>Name / research areas</span>
-            <span>{list.length} shown</span>
+            <span>{items.length} shown</span>
           </div>
           <div className="record-list">
-            {list.length === 0 && <Empty>No professors match these filters.</Empty>}
-            {list.map((item: any) => (
+            {items.length === 0 && <Empty>No professors match these filters.</Empty>}
+            {items.map((item: any) => (
               <button
                 key={item.id}
                 className={`record ${selectedId === item.id ? 'is-selected' : ''}`}

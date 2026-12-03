@@ -3,6 +3,7 @@ import type { FormEvent, KeyboardEvent } from 'react'
 import { ArrowRight, BadgeCheck, Check, CircleAlert, Link2, LoaderCircle, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound } from 'lucide-react'
 import { ApiError, authenticate, checkHealth, getProfile, linkGoogleAccount, logout, refreshSession, signInWithGoogle } from '../../api/auth'
 import { useSessionStore } from '../../app/store'
+import { resetWorkspaceStores } from '../../app/workspace'
 import PasswordField from './PasswordField'
 import GoogleSignIn from './GoogleSignIn'
 import ProfmatApp from '../../app/ProfmatApp'
@@ -48,6 +49,10 @@ export default function AuthGate() {
       .finally(() => { if (active) setRestoring(false) })
     return () => { active = false }
   }, [setSession])
+
+  useEffect(() => {
+    if (!session) resetWorkspaceStores()
+  }, [session])
 
   useEffect(() => {
     if (!session) return

@@ -1,13 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { ArrowRight, Search } from 'lucide-react'
 import { useNavigate } from 'react-router'
+import { useShallow } from 'zustand/react/shallow'
 import type { Tab } from '../../app/navigation'
 import { paths } from '../../app/navigation'
 import { useToken } from '../../app/store'
 import { PageHeader, Panel, Empty, Tag } from '../../components/ui'
 import { labelFor } from '../../app/constants'
 import { fmtDate } from '../../lib/format'
-import * as api from '../../api/profmat'
+import { useApplicationsStore } from '../applications/store'
+import { useCatalogStore } from '../catalog/store'
+import { useChecklistsStore } from '../checklists/store'
+import { useMatchesStore } from '../matches/store'
+import { useOutreachStore } from '../outreach/store'
+import { useStrategyStore } from '../strategy/store'
 
 function dateParts(value?: string | null) {
   if (!value) return { day: '—', month: '—' }
@@ -23,36 +29,59 @@ export function Dashboard() {
   const token = useToken()
   const navigate = useNavigate()
   const setTab = (tab: Tab) => navigate(paths[tab])
-  const [data, setData] = useState<any>({})
-  const [offline, setOffline] = useState(false)
-  useEffect(() => {
-    Promise.all([
-      api.getHome().catch(() => null),
-      api.getHomeSummary().catch(() => null),
-      api.getProfessorMatches(token).catch(() => []),
-      api.getApplications(token).catch(() => []),
-      api.getOutreach(token).catch(() => []),
-      api.getChecklists(token).catch(() => []),
-      api.getStrategies(token).catch(() => []),
-    ]).then(([home, summary, matches, applications, outreach, checklists, strategies]) => {
-      setData({ home, summary, matches, applications, outreach, checklists, strategies })
-      setOffline(home === null && summary === null)
-    })
-  }, [token])
+  const {
+    home,
+    homeStatus,
+    loadHome,
+  } = useCatalogStore(useShallow(state => ({
+    home: state.home,
+    homeStatus: state.homeStatus,
+    loadHome: state.loadHome,
+  })))
+  const { professorMatches, loadMatches } = useMatchesStore(useShallow(state => ({
+    professorMatches: state.professors,
+    loadMatches: state.loadProfessors,
+  })))
+  const { applicationRecords, loadApplications } = useApplicationsStore(useShallow(state => ({
+    applicationRecords: state.applications,
+    loadApplications: state.loadApplications,
+  })))
+  const { outreach, loadThreads } = useOutreachStore(useShallow(state => ({
+    outreach: state.threads,
+    loadThreads: state.loadThreads,
+  })))
+  const { checklists, loadChecklists } = useChecklistsStore(useShallow(state => ({
+    checklists: state.lists,
+    loadChecklists: state.load,
+  })))
+  const { strategies, loadStrategies } = useStrategyStore(useShallow(state => ({
+    strategies: state.strategies,
+    loadStrategies: state.load,
+  })))
 
-  const applications = (data.applications || []).filter((item: any) => !item.archived_at)
+  useEffect(() => {
+    void loadHome()
+    void loadMatches(token).catch(() => {})
+    void loadApplications(token).catch(() => {})
+    void loadThreads(token).catch(() => {})
+    void loadChecklists(token).catch(() => {})
+    void loadStrategies(token).catch(() => {})
+  }, [token, loadHome, loadMatches, loadApplications, loadThreads, loadChecklists, loadStrategies])
+
+  const offline = homeStatus === 'error'
+  const applications = (applicationRecords || []).filter((item: any) => !item.archived_at)
   const deadlines = [...applications]
     .filter((item: any) => item.deadline)
     .sort((a: any, b: any) => String(a.deadline).localeCompare(String(b.deadline)))
     .slice(0, 4)
-  const openTasks = (data.checklists || []).flatMap((list: any) =>
+  const openTasks = (checklists || []).flatMap((list: any) =>
     (list.items || []).filter((item: any) => item.status !== 'COMPLETED').map((item: any) => ({ ...item, list })),
   )
-  const strategy = (data.strategies || [])[0]
+  const strategy = (strategies || [])[0]
   const stats = [
     {
       label: 'Professor matches',
-      value: data.matches?.length || 0,
+      value: professorMatches?.length || 0,
       meta: 'scored against your profile',
       tab: 'matches' as Tab,
     },
@@ -64,7 +93,7 @@ export function Dashboard() {
     },
     {
       label: 'Outreach threads',
-      value: data.outreach?.length || 0,
+      value: outreach?.length || 0,
       meta: 'conversations logged',
       tab: 'outreach' as Tab,
     },
@@ -76,7 +105,7 @@ export function Dashboard() {
     },
     {
       label: 'Strategies',
-      value: data.strategies?.length || 0,
+      value: strategies?.length || 0,
       meta: 'plans generated',
       tab: 'strategy' as Tab,
     },
@@ -177,8 +206,8 @@ export function Dashboard() {
             </button>
           }
         >
-          {(data.home?.featured_funding || []).length === 0 && <Empty>No featured funding yet.</Empty>}
-          {(data.home?.featured_funding || []).slice(0, 4).map((item: any) => {
+          {(home?.featured_funding || []).length === 0 && <Empty>No featured funding yet.</Empty>}
+          {(home?.featured_funding || []).slice(0, 4).map((item: any) => {
             const when = dateParts(item.deadline)
             return (
               <div key={item.id} className="deadline-row">
@@ -235,8 +264,8 @@ export function Dashboard() {
 
       <div className="dashboard-grid">
         <Panel title="Reading room" subtitle="News and announcements">
-          {(data.home?.news || []).length === 0 && <Empty>No news yet.</Empty>}
-          {(data.home?.news || []).slice(0, 4).map((item: any) => (
+          {(home?.news || []).length === 0 && <Empty>No news yet.</Empty>}
+          {(home?.news || []).slice(0, 4).map((item: any) => (
             <div key={item.id} className="reading-row">
               <span className="reading-date">{fmtDate(item.published_at)}</span>
               <div>
@@ -253,8 +282,8 @@ export function Dashboard() {
         </Panel>
 
         <Panel title="Open houses" subtitle="University sessions and advertisements">
-          {(data.home?.advertisements || []).length === 0 && <Empty>No advertisements yet.</Empty>}
-          {(data.home?.advertisements || []).map((item: any) => (
+          {(home?.advertisements || []).length === 0 && <Empty>No advertisements yet.</Empty>}
+          {(home?.advertisements || []).map((item: any) => (
             <div key={item.id} className="list-row">
               <div>
                 <strong>{item.title}</strong>

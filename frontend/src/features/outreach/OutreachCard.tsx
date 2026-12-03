@@ -1,41 +1,45 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Mail, Trash2 } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { OUTREACH_STAGES, labelFor } from '../../app/constants'
 import { Tag } from '../../components/ui'
 import { payload } from '../../lib/form'
 import { fmtDate } from '../../lib/format'
-import * as api from '../../api/profmat'
+import { useOutreachStore } from './store'
 
-export function OutreachCard({ token, thread, professorName, professorUniversity, show, err, onChanged }: any) {
+export function OutreachCard({ token, thread, professorName, professorUniversity, show, err }: any) {
   const [open, setOpen] = useState(false)
-  const [emails, setEmails] = useState<any[]>([])
-  const [history, setHistory] = useState<any[]>([])
-  const [checklists, setChecklists] = useState<any[]>([])
-
-  const loadDetails = () => {
-    Promise.all([
-      api.getOutreachEmails(token, thread.id),
-      api.getOutreachHistory(token, thread.id),
-      api.getOutreachChecklist(token, thread.id),
-    ])
-      .then(([emailList, historyList, checklistList]) => {
-        setEmails(emailList)
-        setHistory(historyList)
-        setChecklists(checklistList)
-      })
-      .catch(err)
-  }
+  const details = useOutreachStore(state => state.details[thread.id])
+  const emails = details?.emails ?? []
+  const history = details?.history ?? []
+  const checklists = details?.checklists ?? []
+  const {
+    loadDetails,
+    updateStage: persistStage,
+    remove: removeThread,
+    addEmail: persistEmail,
+    removeEmail: discardEmail,
+    createChecklist: persistChecklist,
+    completeItem: persistComplete,
+  } = useOutreachStore(useShallow(state => ({
+    loadDetails: state.loadDetails,
+    updateStage: state.updateStage,
+    remove: state.remove,
+    addEmail: state.addEmail,
+    removeEmail: state.removeEmail,
+    createChecklist: state.createChecklist,
+    completeItem: state.completeItem,
+  })))
 
   useEffect(() => {
-    if (open) loadDetails()
-  }, [open, thread.id])
+    if (open) void loadDetails(token, thread.id).catch(err)
+  }, [open, thread.id, token, loadDetails, err])
 
   const changeStage = async (stage: string) => {
     try {
-      await api.updateOutreachStage(token, thread.id, { stage })
+      await persistStage(token, thread.id, stage)
       show('Stage updated')
-      onChanged()
     } catch (e) {
       err(e)
     }
@@ -44,9 +48,8 @@ export function OutreachCard({ token, thread, professorName, professorUniversity
   const remove = async () => {
     if (!window.confirm('Delete this outreach thread?')) return
     try {
-      await api.deleteOutreach(token, thread.id)
+      await removeThread(token, thread.id)
       show('Outreach deleted')
-      onChanged()
     } catch (e) {
       err(e)
     }
@@ -57,9 +60,8 @@ export function OutreachCard({ token, thread, professorName, professorUniversity
     const form = event.currentTarget
     const data = payload(form)
     try {
-      await api.addOutreachEmail(token, thread.id, data)
+      await persistEmail(token, thread.id, data)
       form.reset()
-      loadDetails()
       show('Email logged')
     } catch (e) {
       err(e)
@@ -68,8 +70,7 @@ export function OutreachCard({ token, thread, professorName, professorUniversity
 
   const removeEmail = async (emailId: string) => {
     try {
-      await api.deleteOutreachEmail(token, thread.id, emailId)
-      loadDetails()
+      await discardEmail(token, thread.id, emailId)
     } catch (e) {
       err(e)
     }
@@ -77,12 +78,7 @@ export function OutreachCard({ token, thread, professorName, professorUniversity
 
   const createChecklist = async () => {
     try {
-      await api.createChecklist(token, {
-        professor_outreach_id: thread.id,
-        title: `${professorName} follow-up`,
-        checklist_type: 'OUTREACH',
-      })
-      loadDetails()
+      await persistChecklist(token, thread.id, `${professorName} follow-up`)
       show('Checklist created')
     } catch (e) {
       err(e)
@@ -91,8 +87,7 @@ export function OutreachCard({ token, thread, professorName, professorUniversity
 
   const completeItem = async (checklistId: string, itemId: string) => {
     try {
-      await api.completeChecklistItem(token, checklistId, itemId)
-      loadDetails()
+      await persistComplete(token, thread.id, checklistId, itemId)
     } catch (e) {
       err(e)
     }

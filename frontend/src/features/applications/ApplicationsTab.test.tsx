@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ApplicationsTab } from './ApplicationsTab'
 import * as api from '../../api/profmat'
+import { useApplicationsStore } from './store'
 
 vi.mock('../../api/profmat', () => ({
   getApplications: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock('../../api/profmat', () => ({
 
 afterEach(() => {
   cleanup()
+  useApplicationsStore.getState().reset()
   vi.clearAllMocks()
 })
 

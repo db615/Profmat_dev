@@ -1,36 +1,37 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Plus } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { OUTREACH_STAGES, labelFor } from '../../app/constants'
 import { PageHeader, Empty, Tag } from '../../components/ui'
 import { useNoticeStore, useToken } from '../../app/store'
 import { OutreachCard } from './OutreachCard'
 import { payload } from '../../lib/form'
-import * as api from '../../api/profmat'
+import { useOutreachStore } from './store'
 
 export function OutreachTab() {
   const token = useToken()
   const show = useNoticeStore(state => state.show)
   const err = useNoticeStore(state => state.fail)
-  const [threads, setThreads] = useState<any[]>([])
-  const [professors, setProfessors] = useState<any[]>([])
+  const { threads, professors, load, create: createThread } = useOutreachStore(useShallow(state => ({
+    threads: state.threads,
+    professors: state.professors,
+    load: state.load,
+    create: state.create,
+  })))
   const [composeOpen, setComposeOpen] = useState(false)
 
-  const load = () => api.getOutreach(token).then(setThreads).catch(err)
-
   useEffect(() => {
-    load()
-    api.searchProfessors({ limit: 100 }).then(result => setProfessors(result.items)).catch(err)
-  }, [token])
+    void load(token).catch(err)
+  }, [token, load, err])
 
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = event.currentTarget
     const data = payload(form)
     try {
-      await api.createOutreach(token, data)
+      await createThread(token, data)
       form.reset()
-      load()
       show('Outreach thread created')
     } catch (e) {
       err(e)
@@ -75,7 +76,6 @@ export function OutreachTab() {
             professorUniversity={professorUniversity(thread.professor_id)}
             show={show}
             err={err}
-            onChanged={load}
           />
         ))}
       </div>

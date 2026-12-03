@@ -1,30 +1,53 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import type { FormEvent } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { PageHeader, Panel, Empty, Tag } from '../../components/ui'
 import { labelFor } from '../../app/constants'
 import { useNoticeStore, useToken } from '../../app/store'
 import { payload } from '../../lib/form'
 import { fmtDate } from '../../lib/format'
-import * as api from '../../api/profmat'
+import { useApplicationsStore } from '../applications/store'
+import { useOutreachStore } from '../outreach/store'
+import { useChecklistsStore } from './store'
 
 export function ChecklistsTab() {
   const token = useToken()
   const show = useNoticeStore(state => state.show)
   const err = useNoticeStore(state => state.fail)
-  const [lists, setLists] = useState<any[]>([])
-  const [applications, setApplications] = useState<any[]>([])
-  const [threads, setThreads] = useState<any[]>([])
-
-  const load = () => {
-    api.getChecklists(token).then(setLists).catch(err)
-    api.getApplications(token).then(setApplications).catch(err)
-    api.getOutreach(token).then(setThreads).catch(err)
-  }
+  const {
+    lists,
+    load: loadChecklists,
+    create: createChecklist,
+    addItem: addChecklistItem,
+    completeItem: completeChecklistItem,
+    removeItem: removeChecklistItem,
+    removeList: removeChecklist,
+    changeStatus: changeChecklistStatus,
+  } = useChecklistsStore(useShallow(state => ({
+    lists: state.lists,
+    load: state.load,
+    create: state.create,
+    addItem: state.addItem,
+    completeItem: state.completeItem,
+    removeItem: state.removeItem,
+    removeList: state.removeList,
+    changeStatus: state.changeStatus,
+  })))
+  const { applications, loadApplications } = useApplicationsStore(useShallow(state => ({
+    applications: state.applications,
+    loadApplications: state.loadApplications,
+  })))
+  const { threads, loadThreads } = useOutreachStore(useShallow(state => ({
+    threads: state.threads,
+    loadThreads: state.loadThreads,
+  })))
 
   useEffect(() => {
-    load()
-  }, [token])
+    void loadChecklists(token).catch(err)
+    void loadApplications(token).catch(err)
+    void loadThreads(token).catch(err)
+  }, [token, loadChecklists, loadApplications, loadThreads, err])
 
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -38,9 +61,8 @@ export function ChecklistsTab() {
     if (kind === 'application') data.university_application_id = id
     if (kind === 'outreach') data.professor_outreach_id = id
     try {
-      await api.createChecklist(token, data)
+      await createChecklist(token, data)
       form.reset()
-      load()
       show('Checklist created')
     } catch (e) {
       err(e)
@@ -51,8 +73,7 @@ export function ChecklistsTab() {
     const title = window.prompt('Task title')
     if (!title) return
     try {
-      await api.addChecklistItem(token, checklistId, { title })
-      load()
+      await addChecklistItem(token, checklistId, title)
       show('Task added')
     } catch (e) {
       err(e)
@@ -61,8 +82,7 @@ export function ChecklistsTab() {
 
   const completeItem = async (checklistId: string, itemId: string) => {
     try {
-      await api.completeChecklistItem(token, checklistId, itemId)
-      load()
+      await completeChecklistItem(token, checklistId, itemId)
     } catch (e) {
       err(e)
     }
@@ -70,8 +90,7 @@ export function ChecklistsTab() {
 
   const removeItem = async (checklistId: string, itemId: string) => {
     try {
-      await api.deleteChecklistItem(token, checklistId, itemId)
-      load()
+      await removeChecklistItem(token, checklistId, itemId)
     } catch (e) {
       err(e)
     }
@@ -80,8 +99,7 @@ export function ChecklistsTab() {
   const removeList = async (checklistId: string) => {
     if (!window.confirm('Delete this checklist?')) return
     try {
-      await api.deleteChecklist(token, checklistId)
-      load()
+      await removeChecklist(token, checklistId)
       show('Checklist deleted')
     } catch (e) {
       err(e)
@@ -90,8 +108,7 @@ export function ChecklistsTab() {
 
   const changeStatus = async (checklistId: string, status: string) => {
     try {
-      await api.updateChecklist(token, checklistId, { status })
-      load()
+      await changeChecklistStatus(token, checklistId, status)
     } catch (e) {
       err(e)
     }

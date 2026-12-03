@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { ArrowRight, Plus } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
+import { useShallow } from 'zustand/react/shallow'
 import { PageHeader, Panel, Empty, Tag, ScoreBar } from '../../components/ui'
 import { fmtDate, revealDetail } from '../../lib/format'
 import { paths } from '../../app/navigation'
 import type { Tab } from '../../app/navigation'
 import { useNoticeStore, useToken } from '../../app/store'
-import * as api from '../../api/profmat'
+import { useCatalogStore } from '../catalog/store'
+import { useMatchesStore } from '../matches/store'
 
 export function UniversitiesTab() {
   const token = useToken()
@@ -17,60 +19,62 @@ export function UniversitiesTab() {
   const startApplication = (id: string) =>
     navigate(`${paths.applications}/new?university=${encodeURIComponent(id)}`)
   const setTab = (tab: Tab) => navigate(paths[tab])
-  const [countries, setCountries] = useState<any[]>([])
-  const [country, setCountry] = useState('')
-  const [universities, setUniversities] = useState<any[]>([])
-  const [selectedId, setSelectedId] = useState('')
-  const [detail, setDetail] = useState<any>(null)
-  const [programs, setPrograms] = useState<any[]>([])
-  const [professors, setProfessors] = useState<any[]>([])
-  const [funding, setFunding] = useState<any[]>([])
-  const [matches, setMatches] = useState<any[]>([])
+  const {
+    countries,
+    country,
+    universities,
+    selectedUniversityId,
+    university,
+    programs,
+    professors,
+    funding,
+    setCountry,
+    setSelectedUniversityId,
+    loadCountries,
+    loadUniversities,
+    loadUniversityDetail,
+  } = useCatalogStore(useShallow(state => ({
+    countries: state.countries,
+    country: state.country,
+    universities: state.universities,
+    selectedUniversityId: state.selectedUniversityId,
+    university: state.university,
+    programs: state.programs,
+    professors: state.professors,
+    funding: state.funding,
+    setCountry: state.setCountry,
+    setSelectedUniversityId: state.setSelectedUniversityId,
+    loadCountries: state.loadCountries,
+    loadUniversities: state.loadUniversities,
+    loadUniversityDetail: state.loadUniversityDetail,
+  })))
+  const { universityMatches, loadMatches } = useMatchesStore(useShallow(state => ({
+    universityMatches: state.universities,
+    loadMatches: state.loadUniversities,
+  })))
 
   useEffect(() => {
-    api.getCountries().then(setCountries).catch(err)
-    api.getUniversityMatches(token).then(setMatches).catch(() => {})
-  }, [token])
+    void loadCountries().catch(err)
+    void loadMatches(token).catch(() => {})
+  }, [token, loadCountries, loadMatches, err])
 
   useEffect(() => {
-    api
-      .getUniversities({ country_code: country })
-      .then(list => {
-        setUniversities(list)
-        setSelectedId(current => current || list[0]?.id || '')
-      })
-      .catch(err)
-  }, [country])
+    void loadUniversities().catch(err)
+  }, [country, loadUniversities, err])
 
   useEffect(() => {
-    if (universityId) setSelectedId(universityId)
-  }, [universityId])
+    if (universityId) setSelectedUniversityId(universityId)
+  }, [universityId, setSelectedUniversityId])
 
   useEffect(() => {
-    if (!selectedId) {
-      setDetail(null)
-      return
-    }
-    Promise.all([
-      api.getUniversity(selectedId),
-      api.getPrograms(selectedId),
-      api.getUniversityProfessors(selectedId),
-      api.getFunding(selectedId),
-    ])
-      .then(([university, programList, professorList, fundingList]) => {
-        setDetail(university)
-        setPrograms(programList)
-        setProfessors(professorList)
-        setFunding(fundingList)
-      })
-      .catch(err)
-  }, [selectedId])
+    void loadUniversityDetail(selectedUniversityId).catch(err)
+  }, [selectedUniversityId, loadUniversityDetail, err])
 
   useEffect(() => {
-    if (universityId && detail) revealDetail()
-  }, [universityId, detail])
+    if (universityId && university) revealDetail()
+  }, [universityId, university])
 
-  const match = matches.find((item: any) => item.university_id === selectedId)
+  const match = universityMatches.find((item: any) => item.university_id === selectedUniversityId)
 
   return (
     <div className="stack">
@@ -104,10 +108,10 @@ export function UniversitiesTab() {
             {universities.map((item: any) => (
               <button
                 key={item.id}
-                className={`record ${selectedId === item.id ? 'is-selected' : ''}`}
-                aria-pressed={selectedId === item.id}
+                className={`record ${selectedUniversityId === item.id ? 'is-selected' : ''}`}
+                aria-pressed={selectedUniversityId === item.id}
                 onClick={() => {
-                  setSelectedId(item.id)
+                  setSelectedUniversityId(item.id)
                   navigate(`${paths.universities}/${item.id}`)
                   revealDetail()
                 }}
@@ -128,23 +132,23 @@ export function UniversitiesTab() {
         </div>
 
         <div className="catalogue-detail">
-          {!detail && (
+          {!university && (
             <div className="detail-placeholder">
               <p className="folio">University detail</p>
               <h2>Select an institution</h2>
               <p>Choose a university to read its programs, faculty, funding, and match score.</p>
             </div>
           )}
-          {detail && (
+          {university && (
             <section className="panel">
               <div className="panel-header">
                 <div className="detail-title">
                   <div>
-                    <p className="folio">{detail.country_code} / Institution record</p>
-                    <h2>{detail.name}</h2>
-                    <p>{detail.ranking || 'Ranking not listed'}</p>
+                    <p className="folio">{university.country_code} / Institution record</p>
+                    <h2>{university.name}</h2>
+                    <p>{university.ranking || 'Ranking not listed'}</p>
                   </div>
-                  <button className="primary-button" onClick={() => startApplication(detail.id)}>
+                  <button className="primary-button" onClick={() => startApplication(university.id)}>
                     <Plus size={16} aria-hidden="true" /> Apply
                   </button>
                 </div>
@@ -156,7 +160,7 @@ export function UniversitiesTab() {
                     <p className="muted">{match.explanation}</p>
                   </>
                 )}
-                <p className="muted">{detail.description}</p>
+                <p className="muted">{university.description}</p>
 
                 <div className="detail-section">
                   <h3>Programs</h3>

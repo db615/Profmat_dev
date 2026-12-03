@@ -1,47 +1,52 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Sparkles } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { PageHeader, Panel, Empty, Tag } from '../../components/ui'
 import { labelFor } from '../../app/constants'
 import { useNoticeStore, useToken } from '../../app/store'
 import { fmtDate } from '../../lib/format'
-import * as api from '../../api/profmat'
+import { useApplicationsStore } from '../applications/store'
+import { useOutreachStore } from '../outreach/store'
+import { useStrategyStore } from './store'
 
 export function StrategyTab() {
   const token = useToken()
   const show = useNoticeStore(state => state.show)
   const err = useNoticeStore(state => state.fail)
-  const [strategies, setStrategies] = useState<any[]>([])
-  const [applications, setApplications] = useState<any[]>([])
-  const [threads, setThreads] = useState<any[]>([])
-  const [loading, setLoading] = useState(false)
-
-  const load = () => {
-    api.getStrategies(token).then(setStrategies).catch(err)
-    api.getApplications(token).then(setApplications).catch(err)
-    api.getOutreach(token).then(setThreads).catch(err)
-  }
+  const { strategies, loading, load, generate, act } = useStrategyStore(useShallow(state => ({
+    strategies: state.strategies,
+    loading: state.loading,
+    load: state.load,
+    generate: state.generate,
+    act: state.act,
+  })))
+  const { applications, loadApplications } = useApplicationsStore(useShallow(state => ({
+    applications: state.applications,
+    loadApplications: state.loadApplications,
+  })))
+  const { threads, loadThreads } = useOutreachStore(useShallow(state => ({
+    threads: state.threads,
+    loadThreads: state.loadThreads,
+  })))
 
   useEffect(() => {
-    load()
-  }, [token])
+    void load(token).catch(err)
+    void loadApplications(token).catch(err)
+    void loadThreads(token).catch(err)
+  }, [token, load, loadApplications, loadThreads, err])
 
-  const generate = async () => {
-    setLoading(true)
+  const generateStrategy = async () => {
     try {
-      const result = await api.generateStrategies(token)
-      setStrategies(result)
+      const result = await generate(token)
       show(`Generated ${result.length} strategies`)
     } catch (e) {
       err(e)
-    } finally {
-      setLoading(false)
     }
   }
 
-  const act = async (recommendationId: string, status: string) => {
+  const actOnRecommendation = async (recommendationId: string, status: string) => {
     try {
-      await api.updateRecommendation(token, recommendationId, { status })
-      load()
+      await act(token, recommendationId, status)
       show(`Recommendation ${status.toLowerCase()}`)
     } catch (e) {
       err(e)
@@ -67,7 +72,7 @@ export function StrategyTab() {
         title="Strategy"
         description="A written plan for each target, generated locally from your profile, applications, and outreach. Read it as a memo, then accept only what holds."
         actions={
-          <button className="primary-button" onClick={generate} disabled={loading}>
+          <button className="primary-button" onClick={generateStrategy} disabled={loading}>
             <Sparkles size={16} aria-hidden="true" /> {loading ? 'Writing…' : 'Generate strategy'}
           </button>
         }
@@ -115,12 +120,12 @@ export function StrategyTab() {
                 </div>
                 <div className="row">
                   {item.status !== 'ACCEPTED' && (
-                    <button className="secondary-button button-small" onClick={() => act(item.id, 'ACCEPTED')}>
+                    <button className="secondary-button button-small" onClick={() => actOnRecommendation(item.id, 'ACCEPTED')}>
                       Accept
                     </button>
                   )}
                   {item.status !== 'DISMISSED' && (
-                    <button className="ghost-button button-small" onClick={() => act(item.id, 'DISMISSED')}>
+                    <button className="ghost-button button-small" onClick={() => actOnRecommendation(item.id, 'DISMISSED')}>
                       Dismiss
                     </button>
                   )}

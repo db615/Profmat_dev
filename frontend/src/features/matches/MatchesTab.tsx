@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Bookmark, Mail, RefreshCw } from 'lucide-react'
 import { useNavigate } from 'react-router'
+import { useShallow } from 'zustand/react/shallow'
 import { PageHeader, Empty, Tag } from '../../components/ui'
 import { labelFor } from '../../app/constants'
 import { paths } from '../../app/navigation'
 import { useNoticeStore, useToken } from '../../app/store'
-import * as api from '../../api/profmat'
+import { useMatchesStore } from './store'
+import { useProfessorStore } from '../professors/store'
+import { useOutreachStore } from '../outreach/store'
 
 export function MatchesTab() {
   const token = useToken()
@@ -16,38 +19,41 @@ export function MatchesTab() {
   const openUniversity = (id: string) => navigate(`${paths.universities}/${id}`)
   const startApplication = (id: string) =>
     navigate(`${paths.applications}/new?university=${encodeURIComponent(id)}`)
-  const [professors, setProfessors] = useState<any[]>([])
-  const [universities, setUniversities] = useState<any[]>([])
-  const [loading, setLoading] = useState('')
+  const {
+    professors,
+    universities,
+    loading,
+    load,
+    refreshProfessors,
+    refreshUniversities,
+  } = useMatchesStore(useShallow(state => ({
+    professors: state.professors,
+    universities: state.universities,
+    loading: state.loading,
+    load: state.load,
+    refreshProfessors: state.refreshProfessors,
+    refreshUniversities: state.refreshUniversities,
+  })))
+  const saveProfessor = useProfessorStore(state => state.save)
+  const createOutreach = useOutreachStore(state => state.create)
 
-  const load = () => {
-    api.getProfessorMatches(token).then(setProfessors).catch(err)
-    api.getUniversityMatches(token).then(setUniversities).catch(err)
-  }
   useEffect(() => {
-    load()
-  }, [token])
+    void load(token).catch(err)
+  }, [token, load, err])
 
   const refresh = async (kind: 'professors' | 'universities') => {
-    setLoading(kind)
     try {
-      const result =
-        kind === 'professors'
-          ? await api.generateProfessorMatches(token)
-          : await api.generateUniversityMatches(token)
-      if (kind === 'professors') setProfessors(result)
-      else setUniversities(result)
+      if (kind === 'professors') await refreshProfessors(token)
+      else await refreshUniversities(token)
       show(`Refreshed ${kind} matches`)
     } catch (e) {
       err(e)
-    } finally {
-      setLoading('')
     }
   }
 
   const save = async (professorId: string) => {
     try {
-      await api.saveProfessor(token, { professor_id: professorId })
+      await saveProfessor(token, professorId)
       show('Professor saved')
     } catch (e) {
       err(e)
@@ -56,7 +62,10 @@ export function MatchesTab() {
 
   const outreach = async (professorId: string) => {
     try {
-      await api.createOutreach(token, { professor_id: professorId, purpose: 'Discuss a PhD position' })
+      await createOutreach(token, {
+        professor_id: professorId,
+        purpose: 'Discuss a PhD position',
+      })
       show('Outreach thread created')
     } catch (e) {
       err(e)

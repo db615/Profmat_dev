@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { BookOpen, Download, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { PageHeader, Panel, Tag } from '../../components/ui'
 import { CV_FIELD_LABELS, cvFieldValues } from './cvFields'
 import { labelFor } from '../../app/constants'
@@ -8,20 +9,65 @@ import { useNoticeStore, useToken } from '../../app/store'
 import { payload } from '../../lib/form'
 import { fmtDate, formatBytes } from '../../lib/format'
 import * as api from '../../api/profmat'
+import { useProfileStore } from './store'
 
 export function ProfileTab() {
   const token = useToken()
   const show = useNoticeStore(state => state.show)
   const err = useNoticeStore(state => state.fail)
-  const [academic, setAcademic] = useState<any>({})
-  const [research, setResearch] = useState<any>({})
-  const [cvs, setCvs] = useState<any[]>([])
-  const [preferences, setPreferences] = useState<any[]>([])
-  const [completeness, setCompleteness] = useState<any>(null)
-  const [degrees, setDegrees] = useState<any[]>([])
-  const [scores, setScores] = useState<any[]>([])
-  const [experiences, setExperiences] = useState<any[]>([])
-  const [publications, setPublications] = useState<any[]>([])
+  const {
+    academic,
+    research,
+    cvs,
+    preferences,
+    completeness,
+    degrees,
+    scores,
+    experiences,
+    publications,
+    load,
+    saveAcademic: persistAcademic,
+    saveResearch: persistResearch,
+    uploadCv,
+    deleteCv: removeCvFile,
+    applyCv: applyCvToProfile,
+    addPreference: persistPreference,
+    deletePreference: discardPreference,
+    addDegree: persistDegree,
+    deleteDegree: discardDegree,
+    addScore: persistScore,
+    deleteScore: discardScore,
+    addExperience: persistExperience,
+    deleteExperience: discardExperience,
+    addPublication: persistPublication,
+    deletePublication: discardPublication,
+  } = useProfileStore(useShallow(state => ({
+    academic: state.academic,
+    research: state.research,
+    cvs: state.cvs,
+    preferences: state.preferences,
+    completeness: state.completeness,
+    degrees: state.degrees,
+    scores: state.scores,
+    experiences: state.experiences,
+    publications: state.publications,
+    load: state.load,
+    saveAcademic: state.saveAcademic,
+    saveResearch: state.saveResearch,
+    uploadCv: state.uploadCv,
+    deleteCv: state.deleteCv,
+    applyCv: state.applyCv,
+    addPreference: state.addPreference,
+    deletePreference: state.deletePreference,
+    addDegree: state.addDegree,
+    deleteDegree: state.deleteDegree,
+    addScore: state.addScore,
+    deleteScore: state.deleteScore,
+    addExperience: state.addExperience,
+    deleteExperience: state.deleteExperience,
+    addPublication: state.addPublication,
+    deletePublication: state.deletePublication,
+  })))
   const [selectedCvId, setSelectedCvId] = useState('')
   const [applySelection, setApplySelection] = useState<Record<string, boolean>>({})
   const [overwrite, setOverwrite] = useState(false)
@@ -29,21 +75,9 @@ export function ProfileTab() {
   const [applying, setApplying] = useState(false)
   const [fileName, setFileName] = useState('')
 
-  const load = () => {
-    api.getAcademicProfile(token).then(setAcademic).catch(() => {})
-    api.getResearchProfile(token).then(setResearch).catch(() => {})
-    api.getCVs(token).then(setCvs).catch(() => {})
-    api.getPreferences(token).then(setPreferences).catch(() => {})
-    api.getCompleteness(token).then(setCompleteness).catch(() => {})
-    api.getDegrees(token).then(setDegrees).catch(() => {})
-    api.getTestScores(token).then(setScores).catch(() => {})
-    api.getExperiences(token).then(setExperiences).catch(() => {})
-    api.getPublications(token).then(setPublications).catch(() => {})
-  }
-
   useEffect(() => {
-    load()
-  }, [token])
+    void load(token)
+  }, [token, load])
 
   const selectedCv = cvs.find((item) => item.id === selectedCvId)
   const selectedValues = cvFieldValues(selectedCv?.parsed_data)
@@ -51,9 +85,8 @@ export function ProfileTab() {
   const saveAcademic = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     try {
-      await api.saveAcademicProfile(token, payload(event.currentTarget, ['graduation_year']))
+      await persistAcademic(token, payload(event.currentTarget, ['graduation_year']))
       show('Academic profile saved')
-      load()
     } catch (e) {
       err(e)
     }
@@ -62,9 +95,8 @@ export function ProfileTab() {
   const saveResearch = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     try {
-      await api.saveResearchProfile(token, payload(event.currentTarget))
+      await persistResearch(token, payload(event.currentTarget))
       show('Research profile saved')
-      load()
     } catch (e) {
       err(e)
     }
@@ -82,7 +114,7 @@ export function ProfileTab() {
     }
     setUploading(true)
     try {
-      const created = await api.uploadCV(token, file, versionInput.value)
+      const created = await uploadCv(token, file, versionInput.value)
       form.reset()
       setFileName('')
       setSelectedCvId(created.id)
@@ -91,8 +123,6 @@ export function ProfileTab() {
           Object.keys(cvFieldValues(created.parsed_data)).map((key) => [key, true]),
         ),
       )
-      setCvs((current) => [created, ...current.filter((item) => item.id !== created.id)])
-      api.getCompleteness(token).then(setCompleteness).catch(() => {})
       show(`Parsed ${created.original_filename}. Review the detected fields below.`)
     } catch (e) {
       err(e)
@@ -112,12 +142,11 @@ export function ProfileTab() {
   const removeCv = async (id: string) => {
     if (!window.confirm('Delete this CV and its stored file?')) return
     try {
-      await api.deleteCV(token, id)
+      await removeCvFile(token, id)
       if (selectedCvId === id) {
         setSelectedCvId('')
         setApplySelection({})
       }
-      load()
       show('CV deleted')
     } catch (e) {
       err(e)
@@ -141,13 +170,12 @@ export function ProfileTab() {
     }
     setApplying(true)
     try {
-      const result = await api.applyCV(token, selectedCv.id, { fields, overwrite })
+      const result = await applyCvToProfile(token, selectedCv.id, { fields, overwrite })
       const skipped = result.skipped?.length ? ` · ${result.skipped.length} skipped` : ''
       show(
         `Applied ${result.applied.length} field${result.applied.length === 1 ? '' : 's'}${skipped}. ` +
           `Profile is now ${result.completeness.percentage}% complete.`,
       )
-      load()
     } catch (e) {
       err(e)
     } finally {
@@ -159,9 +187,8 @@ export function ProfileTab() {
     event.preventDefault()
     const form = event.currentTarget
     try {
-      await api.addPreference(token, payload(form, ['priority']))
+      await persistPreference(token, payload(form, ['priority']))
       form.reset()
-      load()
       show('Preference added')
     } catch (e) {
       err(e)
@@ -170,8 +197,7 @@ export function ProfileTab() {
 
   const removePreference = async (id: string) => {
     try {
-      await api.deletePreference(token, id)
-      load()
+      await discardPreference(token, id)
     } catch (e) {
       err(e)
     }
@@ -181,9 +207,8 @@ export function ProfileTab() {
     event.preventDefault()
     const form = event.currentTarget
     try {
-      await api.addDegree(token, payload(form, ['start_year', 'end_year'], ['is_current']))
+      await persistDegree(token, payload(form, ['start_year', 'end_year'], ['is_current']))
       form.reset()
-      load()
       show('Degree added')
     } catch (e) {
       err(e)
@@ -194,9 +219,8 @@ export function ProfileTab() {
     event.preventDefault()
     const form = event.currentTarget
     try {
-      await api.addTestScore(token, payload(form))
+      await persistScore(token, payload(form))
       form.reset()
-      load()
       show('Test score added')
     } catch (e) {
       err(e)
@@ -207,9 +231,8 @@ export function ProfileTab() {
     event.preventDefault()
     const form = event.currentTarget
     try {
-      await api.addExperience(token, payload(form, [], ['is_current']))
+      await persistExperience(token, payload(form, [], ['is_current']))
       form.reset()
-      load()
       show('Research experience added')
     } catch (e) {
       err(e)
@@ -220,9 +243,8 @@ export function ProfileTab() {
     event.preventDefault()
     const form = event.currentTarget
     try {
-      await api.addPublication(token, payload(form, ['year']))
+      await persistPublication(token, payload(form, ['year']))
       form.reset()
-      load()
       show('Publication added')
     } catch (e) {
       err(e)
@@ -367,7 +389,7 @@ export function ProfileTab() {
                 className="ghost-button"
                 aria-label={`Delete degree ${item.degree_level}`}
                 onClick={() =>
-                  api.deleteDegree(token, item.id).then(load).catch(err)
+                  discardDegree(token, item.id).catch(err)
                 }
               >
                 <Trash2 size={16} />
@@ -404,7 +426,7 @@ export function ProfileTab() {
                 </strong>
                 <p className="muted">{fmtDate(item.test_date)}</p>
               </div>
-              <button className="ghost-button" aria-label={`Delete ${item.test_type} score`} onClick={() => api.deleteTestScore(token, item.id).then(load).catch(err)}>
+              <button className="ghost-button" aria-label={`Delete ${item.test_type} score`} onClick={() => discardScore(token, item.id).catch(err)}>
                 <Trash2 size={16} />
               </button>
             </div>
@@ -452,7 +474,7 @@ export function ProfileTab() {
                   {item.organization} • {fmtDate(item.start_date)} – {item.is_current ? 'present' : fmtDate(item.end_date)}
                 </p>
               </div>
-              <button className="ghost-button" aria-label={`Delete experience ${item.title}`} onClick={() => api.deleteExperience(token, item.id).then(load).catch(err)}>
+              <button className="ghost-button" aria-label={`Delete experience ${item.title}`} onClick={() => discardExperience(token, item.id).catch(err)}>
                 <Trash2 size={16} />
               </button>
             </div>
@@ -499,7 +521,7 @@ export function ProfileTab() {
                   {item.venue} • {item.year} • {labelFor(item.status)}
                 </p>
               </div>
-              <button className="ghost-button" aria-label={`Delete publication ${item.title}`} onClick={() => api.deletePublication(token, item.id).then(load).catch(err)}>
+              <button className="ghost-button" aria-label={`Delete publication ${item.title}`} onClick={() => discardPublication(token, item.id).catch(err)}>
                 <Trash2 size={16} />
               </button>
             </div>
