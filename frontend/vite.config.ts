@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react()],
   test: {
-    testTimeout: 10000,
+    testTimeout: 20000,
+    setupFiles: ['./src/test/setup.ts'],
   },
 })

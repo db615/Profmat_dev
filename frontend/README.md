@@ -50,7 +50,9 @@ src/
 To add a screen: add its id to `Tab` and `navItems` in `app/navigation.ts`, create
 `features/<name>/<Name>Tab.tsx`, then render it in `app/ProfmatApp.tsx`. Mark a nav
 item `adminOnly: true` to hide it from students; the shell filters those items and only
-renders `features/admin/AdminTab.tsx` when `session.user.role === 'ADMIN'`.
+renders the routed `features/admin/AdminLayout.tsx` console when
+`session.user.role === 'ADMIN'`. Admin pages live under `/admin`, `/admin/users`,
+`/admin/professors`, `/admin/catalog`, and `/admin/content`.
 
 
 ## Run With Docker

@@ -6,7 +6,14 @@ import type { NavGroup, Tab } from './navigation'
 import { useSessionStore } from './store'
 import { useConfirm } from '../components/feedback/confirmContext'
 import { PageHeader, Panel } from '../components/ui'
-import { AdminTab } from '../features/admin/AdminTab'
+import { AdminLayout } from '../features/admin/AdminLayout'
+import { AdminOverview } from '../features/admin/AdminOverview'
+import {
+  AdminCatalogPage,
+  AdminContentPage,
+  AdminProfessorsPage,
+  AdminUsersPage,
+} from '../features/admin/AdminPages'
 import { ApplicationsTab } from '../features/applications/ApplicationsTab'
 import { ChecklistsTab } from '../features/checklists/ChecklistsTab'
 import { CountriesTab } from '../features/countries/CountriesTab'
@@ -61,8 +68,9 @@ export default function ProfmatApp({ onLogout }: { onLogout: () => void }) {
   })
 
   useEffect(() => {
+    if (activeTab === 'admin') return
     document.title = `${current?.label || 'Not found'} · PROFMAT`
-  }, [current])
+  }, [activeTab, current])
 
   useEffect(() => {
     if (previousTab.current === activeTab) return
@@ -178,9 +186,21 @@ export default function ProfmatApp({ onLogout }: { onLogout: () => void }) {
             <Route path={paths.profile} element={<ProfileTab />} />
             <Route path={paths.countries} element={<CountriesTab />} />
             {isAdmin ? (
-              <Route path={paths.admin} element={<AdminTab />} />
+              <Route path={paths.admin} element={<AdminLayout />}>
+                <Route index element={<AdminOverview />} />
+                <Route path="users" element={<AdminUsersPage />} />
+                <Route path="professors" element={<AdminProfessorsPage />} />
+                <Route path="catalog" element={<AdminCatalogPage />} />
+                <Route path="content" element={<AdminContentPage />} />
+              </Route>
             ) : (
-              <Route path={paths.admin} element={<Navigate to={paths.dashboard} replace />} />
+              <>
+                <Route path={paths.admin} element={<Navigate to={paths.dashboard} replace />} />
+                <Route
+                  path={`${paths.admin}/*`}
+                  element={<Navigate to={paths.dashboard} replace />}
+                />
+              </>
             )}
             <Route path="*" element={<MissingRoute onHome={() => go('dashboard')} />} />
           </Routes>
