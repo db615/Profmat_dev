@@ -87,6 +87,7 @@ class ProfessorInput(Payload):
     department_id: UUID | None = None
     name: str = Field(min_length=1, max_length=200)
     email: str | None = Field(default=None, max_length=320)
+    phone: str | None = Field(default=None, max_length=60)
     designation: str | None = Field(default=None, max_length=200)
     research_areas: str | None = None
     profile_url: str | None = Field(default=None, max_length=500)
@@ -97,6 +98,7 @@ class ProfessorPatch(Payload):
     department_id: UUID | None = None
     name: str | None = Field(default=None, min_length=1, max_length=200)
     email: str | None = Field(default=None, max_length=320)
+    phone: str | None = Field(default=None, max_length=60)
     designation: str | None = Field(default=None, max_length=200)
     research_areas: str | None = None
     profile_url: str | None = Field(default=None, max_length=500)

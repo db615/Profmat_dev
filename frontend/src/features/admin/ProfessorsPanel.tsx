@@ -14,6 +14,7 @@ const emptyForm = {
   university_id: '',
   name: '',
   email: '',
+  phone: '',
   designation: '',
   research_areas: '',
 }
@@ -92,11 +93,12 @@ export function ProfessorsPanel({
         university_id: form.university_id,
         name: form.name,
         email: form.email || null,
+        phone: form.phone || null,
         designation: form.designation || null,
         research_areas: form.research_areas || null,
       })
       show('Professor created.')
-      setForm({ ...form, name: '', email: '', designation: '', research_areas: '' })
+      setForm({ ...form, name: '', email: '', phone: '', designation: '', research_areas: '' })
       reload()
     } catch (failure) {
       err(failure)
@@ -266,6 +268,16 @@ export function ProfessorsPanel({
             type="email"
             value={form.email}
             onChange={event => setForm({ ...form, email: event.target.value })}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="admin-professor-phone">Phone</label>
+          <input
+            id="admin-professor-phone"
+            type="tel"
+            value={form.phone}
+            onChange={event => setForm({ ...form, phone: event.target.value })}
+            placeholder="Include the country code"
           />
         </div>
         <div className="field">

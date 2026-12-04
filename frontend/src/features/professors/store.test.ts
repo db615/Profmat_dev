@@ -10,6 +10,8 @@ vi.mock('../../api/profmat', () => ({
   getProfessor: vi.fn(),
   getProfessorMatchDetails: vi.fn(),
   getProfessorOpportunities: vi.fn(),
+  getProfessorResearchInterests: vi.fn(),
+  getProfessorPublications: vi.fn(),
   getRelatedProfessors: vi.fn(),
   getSavedProfessors: vi.fn(),
   saveProfessor: vi.fn(),
@@ -41,7 +43,6 @@ it('loads filters and searches professors', async () => {
   expect(state.filters.universities).toHaveLength(1)
   expect(state.items[0].id).toBe('p1')
   expect(state.total).toBe(1)
-  expect(state.selectedId).toBe('p1')
   expect(api.searchProfessors).toHaveBeenCalledWith({
     q: '',
     country_code: '',
@@ -82,6 +83,13 @@ it('loads a professor dossier with match, opportunities, and related records', a
     funding: [{ id: 'f1' }],
     programs: [],
   })
+  vi.mocked(api.getProfessorResearchInterests).mockResolvedValue([
+    'machine learning',
+    'computer vision',
+  ])
+  vi.mocked(api.getProfessorPublications).mockResolvedValue([
+    { title: 'A paper', venue: 'NeurIPS', year: 2025, url: null },
+  ])
   vi.mocked(api.getRelatedProfessors).mockResolvedValue([{ id: 'p2' }])
 
   await useProfessorStore.getState().loadDetail('p1', 'token')
@@ -90,6 +98,8 @@ it('loads a professor dossier with match, opportunities, and related records', a
   expect(state.detail).toEqual({ id: 'p1', name: 'Ada' })
   expect(state.match.match_score).toBe(88)
   expect(state.opportunities.funding).toHaveLength(1)
+  expect(state.interests).toEqual(['machine learning', 'computer vision'])
+  expect(state.publications[0].title).toBe('A paper')
   expect(state.related[0].id).toBe('p2')
   expect(state.detailStatus).toBe('ready')
 })

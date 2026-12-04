@@ -23,6 +23,10 @@ export const getProfessor = (id: string) => request<any>(`/api/v1/professors/${i
 export const getProfessorMatchDetails = (id: string, token: string) =>
   request<any>(`/api/v1/professors/${id}/match-details`, {}, token)
 export const getProfessorOpportunities = (id: string) => request<any>(`/api/v1/professors/${id}/opportunities`)
+export const getProfessorResearchInterests = (id: string) =>
+  request<any[]>(`/api/v1/professors/${id}/research-interests`)
+export const getProfessorPublications = (id: string) =>
+  request<any[]>(`/api/v1/professors/${id}/publications`)
 export const getRelatedProfessors = (id: string) => request<any[]>(`/api/v1/professors/${id}/related-professors`)
 
 // Profile

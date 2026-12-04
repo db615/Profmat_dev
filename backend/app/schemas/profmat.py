@@ -176,6 +176,7 @@ class ProfessorRead(ORMBase):
     department_id: UUID | None = None
     name: str
     email: str | None = None
+    phone: str | None = None
     designation: str | None = None
     research_areas: str | None = None
     profile_url: str | None = None

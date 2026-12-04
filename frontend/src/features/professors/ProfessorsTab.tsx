@@ -1,20 +1,25 @@
 import { useEffect } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowRight, Bookmark, Mail, Search, Trash2 } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router'
+import { Bookmark, Search, Trash2 } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router'
 import { useShallow } from 'zustand/react/shallow'
-import { PageHeader, Panel, Empty, Tag, ScoreBar } from '../../components/ui'
-import { fmtDate, chips, revealDetail } from '../../lib/format'
+import { PageHeader, Panel, Empty, Tag } from '../../components/ui'
+import { chips } from '../../lib/format'
 import { paths } from '../../app/navigation'
 import { useNoticeStore, useToken } from '../../app/store'
-import * as api from '../../api/profmat'
 import { useProfessorStore } from './store'
+import { ProfessorRecord } from './ProfessorRecord'
 
 export function ProfessorsTab() {
+  const { professorId } = useParams()
+  return professorId ? <ProfessorRecord professorId={professorId} /> : <ProfessorIndex />
+}
+
+/** The catalogue index: search, filter, and open a faculty record. */
+function ProfessorIndex() {
   const token = useToken()
   const show = useNoticeStore(state => state.show)
   const err = useNoticeStore(state => state.fail)
-  const { professorId } = useParams()
   const navigate = useNavigate()
   const {
     filters,
@@ -24,22 +29,14 @@ export function ProfessorsTab() {
     submitted,
     items,
     total,
-    selectedId,
-    detail,
-    match,
-    opportunities,
-    related,
     saved,
     setQ,
     submitQuery,
     setCountry,
     setUniversity,
-    setSelectedId,
     loadFilters,
     fetchList,
-    loadDetail,
     loadSaved,
-    save: persistSave,
     unsave: persistUnsave,
   } = useProfessorStore(useShallow(state => ({
     filters: state.filters,
@@ -49,22 +46,14 @@ export function ProfessorsTab() {
     submitted: state.submitted,
     items: state.items,
     total: state.total,
-    selectedId: state.selectedId,
-    detail: state.detail,
-    match: state.match,
-    opportunities: state.opportunities,
-    related: state.related,
     saved: state.saved,
     setQ: state.setQ,
     submitQuery: state.submitQuery,
     setCountry: state.setCountry,
     setUniversity: state.setUniversity,
-    setSelectedId: state.setSelectedId,
     loadFilters: state.loadFilters,
     fetchList: state.fetchList,
-    loadDetail: state.loadDetail,
     loadSaved: state.loadSaved,
-    save: state.save,
     unsave: state.unsave,
   })))
 
@@ -77,45 +66,12 @@ export function ProfessorsTab() {
     void fetchList().catch(err)
   }, [submitted, country, university, fetchList, err])
 
-  useEffect(() => {
-    if (professorId) setSelectedId(professorId)
-  }, [professorId, setSelectedId])
-
-  useEffect(() => {
-    void loadDetail(selectedId, token).catch(err)
-  }, [selectedId, token, loadDetail, err])
-
-  useEffect(() => {
-    if (professorId && detail) revealDetail()
-  }, [professorId, detail])
-
-  const save = async () => {
-    try {
-      await persistSave(token, selectedId)
-      show('Professor saved')
-    } catch (e) {
-      err(e)
-    }
-  }
-
   const unsave = async (id: string) => {
     try {
       await persistUnsave(token, id)
       show('Removed from saved professors')
-    } catch (e) {
-      err(e)
-    }
-  }
-
-  const startOutreach = async () => {
-    try {
-      await api.createOutreach(token, {
-        professor_id: selectedId,
-        purpose: `Discuss a research position in ${detail?.research_areas || 'your group'}`,
-      })
-      show('Outreach thread created')
-    } catch (e) {
-      err(e)
+    } catch (failure) {
+      err(failure)
     }
   }
 
@@ -126,7 +82,7 @@ export function ProfessorsTab() {
       <PageHeader
         index="01 / Catalogue"
         title="Professors"
-        description="Search the catalog, read the research fit, and start a conversation from one dossier."
+        description="Search the catalog, read the research fit, and open a faculty record to plan a conversation."
         actions={<Tag>{total} records</Tag>}
       />
 
@@ -167,8 +123,8 @@ export function ProfessorsTab() {
         </button>
       </form>
 
-      <div className="catalogue">
-        <div className="catalogue-list">
+      <div className="index-grid">
+        <div className="index-main">
           <div className="list-head">
             <span>Name / research areas</span>
             <span>{items.length} shown</span>
@@ -178,13 +134,8 @@ export function ProfessorsTab() {
             {items.map((item: any) => (
               <button
                 key={item.id}
-                className={`record ${selectedId === item.id ? 'is-selected' : ''}`}
-                aria-pressed={selectedId === item.id}
-                onClick={() => {
-                  setSelectedId(item.id)
-                  navigate(`${paths.professors}/${item.id}`)
-                  revealDetail()
-                }}
+                className="record"
+                onClick={() => navigate(`${paths.professors}/${item.id}`)}
               >
                 <span className="record-main">
                   <span className="record-title">{item.name}</span>
@@ -209,110 +160,44 @@ export function ProfessorsTab() {
           </div>
         </div>
 
-        <div className="catalogue-detail">
-          {!detail && (
-            <div className="detail-placeholder">
-              <p className="folio">Professor detail</p>
-              <h2>Select a record</h2>
-              <p>Choose a professor from the index to read research fit, funding, and related faculty.</p>
-            </div>
-          )}
-          {detail && (
-            <section className="panel">
-              <div className="panel-header">
-                <div className="detail-title">
-                  <div>
-                    <p className="folio">{detail.university?.country_code} / Faculty record</p>
-                    <h2>{detail.name}</h2>
-                    <p>
-                      {detail.designation || 'Faculty'} · {detail.university?.name}
-                    </p>
-                  </div>
-                  {detail.department?.name && <Tag>{detail.department.name}</Tag>}
-                </div>
-              </div>
-              <div className="panel-body">
-                <ScoreBar score={match?.match_score} />
-                {match?.explanation && <p className="muted">{match.explanation}</p>}
-                <div className="chips">
-                  {chips(detail.research_areas).map((area: string) => (
-                    <span key={area} className="chip">
-                      {area}
-                    </span>
-                  ))}
-                </div>
-                {detail.email && (
-                  <p className="muted" style={{ fontSize: 12.5 }}>
-                    {detail.email}
+        <aside className="index-aside">
+          <Panel title="Saved professors" subtitle="Your shortlist">
+            {saved.length === 0 && <Empty>Save professors to keep a shortlist.</Empty>}
+            {saved.map((item: any) => (
+              <div key={item.id} className="list-row">
+                <div>
+                  <strong>
+                    {item.professor?.id ? (
+                      <Link className="link" to={`${paths.professors}/${item.professor.id}`}>
+                        {item.professor?.name}
+                      </Link>
+                    ) : (
+                      item.professor?.name
+                    )}
+                  </strong>
+                  <p>
+                    {item.professor?.university?.name} · {item.note || 'Saved for later'}
                   </p>
-                )}
-                <div className="row">
-                  <button className="primary-button" onClick={startOutreach}>
-                    <Mail size={16} aria-hidden="true" /> Start outreach
-                  </button>
-                  <button className="secondary-button" onClick={save}>
-                    <Bookmark size={16} aria-hidden="true" /> Save
-                  </button>
-                  {detail.profile_url && (
-                    <a className="link-button" href={detail.profile_url} target="_blank" rel="noreferrer">
-                      Profile <ArrowRight size={14} aria-hidden="true" />
-                    </a>
-                  )}
                 </div>
-
-                <div className="detail-section">
-                  <h3>Funding at this university</h3>
-                  {(opportunities.funding || []).length === 0 && <p className="muted">No funding listed.</p>}
-                  {(opportunities.funding || []).map((item: any) => (
-                    <div key={item.id} className="list-row">
-                      <div>
-                        <strong>{item.title}</strong>
-                        <p>{item.amount}</p>
-                      </div>
-                      <Tag>{fmtDate(item.deadline)}</Tag>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="detail-section">
-                  <h3>Related professors</h3>
-                  <div className="chips">
-                    {related.map((item: any) => (
-                      <button
-                        key={item.id}
-                        className="chip chip-button"
-                        onClick={() => {
-                          setSelectedId(item.id)
-                          navigate(`${paths.professors}/${item.id}`)
-                        }}
-                      >
-                        {item.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <button
+                  className="icon-button"
+                  onClick={() => unsave(item.id)}
+                  aria-label={`Remove ${item.professor?.name} from saved professors`}
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                </button>
               </div>
-            </section>
-          )}
-        </div>
-      </div>
+            ))}
+          </Panel>
 
-      <Panel title="Saved professors" subtitle="Your shortlist">
-        {saved.length === 0 && <Empty>Save professors to keep a shortlist.</Empty>}
-        {saved.map((item: any) => (
-          <div key={item.id} className="list-row">
-            <div>
-              <strong>{item.professor?.name}</strong>
-              <p>
-                {item.professor?.university?.name} · {item.note || 'Saved for later'}
-              </p>
-            </div>
-            <button className="icon-button" onClick={() => unsave(item.id)} aria-label={`Remove ${item.professor?.name} from saved professors`}>
-              <Trash2 size={15} aria-hidden="true" />
-            </button>
-          </div>
-        ))}
-      </Panel>
+          <Panel title="How fit is read" subtitle="A short note on the score">
+            <p className="muted">
+              Fit combines your research profile, preferred countries, and the catalog record. A score is a
+              starting point for reading the department, not a verdict on your application.
+            </p>
+          </Panel>
+        </aside>
+      </div>
     </div>
   )
 }

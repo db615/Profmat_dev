@@ -24,10 +24,11 @@ type ProfessorState = {
   total: number
   listStatus: LoadStatus
   listError: string
-  selectedId: string
   detail: any | null
   match: any | null
   opportunities: Opportunities
+  interests: any[]
+  publications: any[]
   related: any[]
   detailStatus: LoadStatus
   detailError: string
@@ -38,7 +39,6 @@ type ProfessorState = {
   submitQuery: () => void
   setCountry: (value: string) => void
   setUniversity: (value: string) => void
-  setSelectedId: (id: string) => void
   loadFilters: () => Promise<void>
   fetchList: () => Promise<void>
   loadDetail: (id: string, token: string) => Promise<void>
@@ -61,10 +61,11 @@ const initialData = () => ({
   total: 0,
   listStatus: 'idle' as LoadStatus,
   listError: '',
-  selectedId: '',
   detail: null,
   match: null,
   opportunities: emptyOpportunities(),
+  interests: [],
+  publications: [],
   related: [],
   detailStatus: 'idle' as LoadStatus,
   detailError: '',
@@ -86,7 +87,6 @@ export const useProfessorStore = create<ProfessorState>((set, get) => ({
   setCountry: value => set({ country: value }),
   setUniversity: value => set({ university: value }),
   submitQuery: () => set({ submitted: get().q.trim() }),
-  setSelectedId: id => set({ selectedId: id }),
 
   loadFilters: async () => {
     try {
@@ -116,12 +116,11 @@ export const useProfessorStore = create<ProfessorState>((set, get) => ({
         limit: 50,
       })
       if (requestId !== listRequest) return
-      set(state => ({
+      set({
         items: result.items,
         total: result.total,
-        selectedId: state.selectedId || result.items[0]?.id || '',
         listStatus: 'ready',
-      }))
+      })
     } catch (failure) {
       if (requestId !== listRequest) return
       set({ listStatus: 'error', listError: messageFor(failure) })
@@ -136,6 +135,8 @@ export const useProfessorStore = create<ProfessorState>((set, get) => ({
         detail: null,
         match: null,
         opportunities: emptyOpportunities(),
+        interests: [],
+        publications: [],
         related: [],
         detailStatus: 'idle',
         detailError: '',
@@ -144,14 +145,31 @@ export const useProfessorStore = create<ProfessorState>((set, get) => ({
     }
 
     const requestId = ++detailRequest
-    set({ detailStatus: 'loading', detailError: '' })
+    const switching = get().detail?.id !== id
+    set({
+      ...(switching
+        ? {
+            detail: null,
+            match: null,
+            opportunities: emptyOpportunities(),
+            interests: [],
+            publications: [],
+            related: [],
+          }
+        : {}),
+      detailStatus: 'loading',
+      detailError: '',
+    })
     try {
-      const [professor, match, opportunities, related] = await Promise.all([
-        api.getProfessor(id),
-        api.getProfessorMatchDetails(id, token),
-        api.getProfessorOpportunities(id),
-        api.getRelatedProfessors(id),
-      ])
+      const [professor, match, opportunities, interests, publications, related] =
+        await Promise.all([
+          api.getProfessor(id),
+          api.getProfessorMatchDetails(id, token),
+          api.getProfessorOpportunities(id),
+          api.getProfessorResearchInterests(id).catch(() => []),
+          api.getProfessorPublications(id).catch(() => []),
+          api.getRelatedProfessors(id),
+        ])
       if (requestId !== detailRequest) return
       set({
         detail: professor,
@@ -160,6 +178,8 @@ export const useProfessorStore = create<ProfessorState>((set, get) => ({
           funding: opportunities?.funding ?? [],
           programs: opportunities?.programs ?? [],
         },
+        interests: interests ?? [],
+        publications: publications ?? [],
         related: related ?? [],
         detailStatus: 'ready',
       })

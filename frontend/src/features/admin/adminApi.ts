@@ -90,6 +90,7 @@ export type AdminProfessor = {
   department_id: string | null
   name: string
   email: string | null
+  phone: string | null
   designation: string | null
   research_areas: string | null
   profile_url: string | null

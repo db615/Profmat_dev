@@ -81,6 +81,7 @@ function mockCatalog() {
         university: { id: 'u1', name: 'MIT', country_code: 'US' },
         department_id: null,
         email: null,
+        phone: null,
         designation: null,
         research_areas: null,
         profile_url: null,

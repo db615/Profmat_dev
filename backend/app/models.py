@@ -223,6 +223,7 @@ class Professor(Base):
     )
     name: Mapped[str] = mapped_column(String(200))
     email: Mapped[str | None] = mapped_column(String(320))
+    phone: Mapped[str | None] = mapped_column(String(60))
     designation: Mapped[str | None] = mapped_column(String(200))
     research_areas: Mapped[str | None] = mapped_column(Text)
     profile_url: Mapped[str | None] = mapped_column(String(500))
