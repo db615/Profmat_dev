@@ -190,7 +190,7 @@ export function ChecklistsTab() {
               <div className="dossier-title">
                 <p className="folio">{labelFor(list.checklist_type)} / {targetName(list)}</p>
                 <h3>{list.title}</h3>
-                <p className="dossier-meta">{list.items?.length || 0} tasks</p>
+                <p className="dossier-meta">{list.items?.length || 0} {list.items?.length === 1 ? 'task' : 'tasks'}</p>
               </div>
               <div className="dossier-controls">
                 <select value={list.status || 'OPEN'} onChange={event => changeStatus(list.id, event.target.value)} aria-label={`Status for ${list.title}`}>

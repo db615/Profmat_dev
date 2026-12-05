@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowUpRight, Bookmark, Mail } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { useShallow } from 'zustand/react/shallow'
 import { PageHeader, Panel, ScoreBar, Tag } from '../../components/ui'
-import { fmtDate } from '../../lib/format'
+import { fmtDate, matchKeywords } from '../../lib/format'
 import { paths } from '../../app/navigation'
 import { useNoticeStore, useToken } from '../../app/store'
 import * as api from '../../api/profmat'
@@ -78,10 +78,10 @@ export function ProfessorRecord({ professorId }: { professorId: string }) {
     try {
       if (savedRecord) {
         await persistUnsave(token, savedRecord.id)
-        show('Removed from saved professors')
+        show('Removed from shortlist')
       } else {
         await persistSave(token, professorId)
-        show('Professor saved')
+        show('Added to shortlist')
       }
     } catch (failure) {
       err(failure)
@@ -100,7 +100,7 @@ export function ProfessorRecord({ professorId }: { professorId: string }) {
         professor_id: professorId,
         purpose: `Discuss a research position in ${focus}`,
       })
-      show('Outreach thread created')
+      show('Inquiry thread created')
       navigate(paths.outreach)
     } catch (failure) {
       err(failure)
@@ -151,6 +151,7 @@ export function ProfessorRecord({ professorId }: { professorId: string }) {
   const roles = [detail.designation || 'Faculty', detail.department?.name, university?.name]
     .filter(Boolean)
     .join(' · ')
+  const matchEvidence = match ? matchKeywords(match.explanation) : []
 
   return (
     <div className="stack">
@@ -165,7 +166,7 @@ export function ProfessorRecord({ professorId }: { professorId: string }) {
         actions={
           <>
             <button className="primary-button" onClick={startOutreach}>
-              <Mail size={16} aria-hidden="true" /> Start outreach
+              <Mail size={16} aria-hidden="true" /> Draft inquiry
             </button>
             <button
               className="secondary-button"
@@ -173,7 +174,7 @@ export function ProfessorRecord({ professorId }: { professorId: string }) {
               disabled={saving}
               aria-pressed={Boolean(savedRecord)}
             >
-              <Bookmark size={16} aria-hidden="true" /> {savedRecord ? 'Saved' : 'Save'}
+              <Bookmark size={16} aria-hidden="true" /> {savedRecord ? 'Shortlisted' : 'Shortlist'}
             </button>
             {detail.profile_url && (
               <a
@@ -190,10 +191,26 @@ export function ProfessorRecord({ professorId }: { professorId: string }) {
       />
 
       <article className="record-sheet">
-        {match && (
+        {match ? (
           <div className="record-fit">
-            <ScoreBar score={match.match_score} />
+            <ScoreBar score={match.match_score} label="Match score" />
+            {matchEvidence.length > 0 && (
+              <div className="focus-tags">
+                {matchEvidence.map((keyword: string) => (
+                  <span key={keyword} className="focus-tag">
+                    {keyword}
+                  </span>
+                ))}
+              </div>
+            )}
             {match.explanation && <p className="muted">{match.explanation}</p>}
+          </div>
+        ) : (
+          <div className="record-fit">
+            <p className="muted">
+              No match has been computed for this record yet. Recompute matches to see fit
+              and keyword overlap.
+            </p>
           </div>
         )}
 
@@ -201,14 +218,16 @@ export function ProfessorRecord({ professorId }: { professorId: string }) {
           <div className="record-column">
             <section className="record-block">
               <h2>Research interests</h2>
-              <div className="chips">
-                {interestsList.length === 0 && <p className="muted">No research interests listed.</p>}
-                {interestsList.map((area: string) => (
-                  <span key={area} className="chip">
-                    {area}
-                  </span>
-                ))}
-              </div>
+              {interestsList.length === 0 && <p className="muted">No research interests listed.</p>}
+              {interestsList.length > 0 && (
+                <div className="focus-tags">
+                  {interestsList.map((area: string) => (
+                    <span key={area} className="focus-tag">
+                      {area}
+                    </span>
+                  ))}
+                </div>
+              )}
               <h3 className="record-subhead">Publications</h3>
               {publications.length === 0 && <p className="muted">No publications recorded.</p>}
               {publications.map((publication: any, index: number) => (

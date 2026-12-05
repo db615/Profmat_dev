@@ -18,6 +18,21 @@ export function chips(text?: string | null) {
     .slice(0, 8)
 }
 
+/**
+ * The matcher reports its evidence as "Matched on keywords: a, b; preferred country (US)."
+ * Pull the overlapping research terms so a dossier can state the reason concretely.
+ */
+export function matchKeywords(explanation?: string | null): string[] {
+  if (!explanation) return []
+  const match = explanation.match(/keywords:\s*([^;.]+)/i)
+  if (!match) return []
+  return match[1]
+    .split(',')
+    .map(part => part.trim())
+    .filter(Boolean)
+    .slice(0, 6)
+}
+
 export function formatBytes(value?: number | null) {
   if (!value) return ''
   if (value < 1024) return `${value} B`

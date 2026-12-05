@@ -49,15 +49,15 @@ export function Tag({ children, tone = 'neutral' }: { children: ReactNode; tone?
   return <span className={`tag tag-${tone}`}>{children}</span>
 }
 
-export function ScoreBar({ score }: { score?: number | null }) {
+export function ScoreBar({ score, label = 'Research fit' }: { score?: number | null; label?: string }) {
   const width = Math.min(100, Math.max(0, Math.round((score || 0) * 100)))
   return (
     <div className="score">
       <div className="score-head">
-        <span className="label">Research fit</span>
+        <span className="label">{label}</span>
         <span className="score-value">{scoreText(score)}</span>
       </div>
-      <div className="score-bar" role="img" aria-label={`Research fit ${scoreText(score)}`}>
+      <div className="score-bar" role="img" aria-label={`${label} ${scoreText(score)}`}>
         <span style={{ width: `${width}%` }} />
       </div>
     </div>

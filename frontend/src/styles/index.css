@@ -8,28 +8,28 @@
 :root {
   color-scheme: light;
 
-  /* Paper and ink */
-  --paper: #f7f1e8;
-  --paper-deep: #efe4d6;
-  --surface: #fffdf9;
-  --ink: #241a15;
-  --text: #3b2c24;
-  --muted: #5f4b3d;
-  --faint: #6f5a4c;
-  --rule: #ddccbd;
-  --rule-strong: #b9a493;
-  --control-line: #9f8874;
+  /* Institutional slate and ink */
+  --paper: #f8fafc;
+  --paper-deep: #f1f5f9;
+  --surface: #ffffff;
+  --ink: #0f172a;
+  --text: #1e293b;
+  --muted: #475569;
+  --faint: #55657c;
+  --rule: #e2e8f0;
+  --rule-strong: #cbd5e1;
+  --control-line: #64748b;
 
-  /* One accent, used for action and attention */
-  --accent: #a8452a;
-  --accent-hover: #8b3420;
-  --accent-soft: #f2ded2;
+  /* One restrained academic accent */
+  --accent: #1c3a5e;
+  --accent-hover: #12263f;
+  --accent-soft: #e7eef7;
 
   /* Status only */
-  --success: #2f6b4f;
-  --success-soft: #e9f1eb;
+  --success: #166534;
+  --success-soft: #e8f3ec;
   --danger: #9e3b32;
-  --danger-soft: #f9ece9;
+  --danger-soft: #fbeae8;
 
   --font-display: 'Lora', Georgia, 'Times New Roman', serif;
   --font-ui: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;

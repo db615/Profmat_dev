@@ -4,9 +4,10 @@ import { Bookmark, Search, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useShallow } from 'zustand/react/shallow'
 import { PageHeader, Panel, Empty, Tag } from '../../components/ui'
-import { chips } from '../../lib/format'
+import { chips, matchKeywords } from '../../lib/format'
 import { paths } from '../../app/navigation'
 import { useNoticeStore, useToken } from '../../app/store'
+import { useMatchesStore } from '../matches/store'
 import { useProfessorStore } from './store'
 import { ProfessorRecord } from './ProfessorRecord'
 
@@ -56,11 +57,16 @@ function ProfessorIndex() {
     loadSaved: state.loadSaved,
     unsave: state.unsave,
   })))
+  const { professorMatches, loadProfessorMatches } = useMatchesStore(useShallow(state => ({
+    professorMatches: state.professors,
+    loadProfessorMatches: state.loadProfessors,
+  })))
 
   useEffect(() => {
     void loadFilters().catch(() => {})
     void loadSaved(token)
-  }, [token, loadFilters, loadSaved])
+    void loadProfessorMatches(token).catch(() => {})
+  }, [token, loadFilters, loadSaved, loadProfessorMatches])
 
   useEffect(() => {
     void fetchList().catch(err)
@@ -69,20 +75,22 @@ function ProfessorIndex() {
   const unsave = async (id: string) => {
     try {
       await persistUnsave(token, id)
-      show('Removed from saved professors')
+      show('Removed from shortlist')
     } catch (failure) {
       err(failure)
     }
   }
 
   const savedIds = new Set(saved.map((item: any) => item.professor_id))
+  const matchFor = (id: string) =>
+    professorMatches.find((match: any) => match.professor_id === id)
 
   return (
     <div className="stack">
       <PageHeader
-        index="01 / Catalogue"
+        index="01 / Faculty index"
         title="Professors"
-        description="Search the catalog, read the research fit, and open a faculty record to plan a conversation."
+        description="Search faculty records by name, department, institution, or research area. Open a record to read the appointment, research focus, and the evidence behind the match."
         actions={<Tag>{total} records</Tag>}
       />
 
@@ -98,7 +106,7 @@ function ProfessorIndex() {
           <input
             value={q}
             onChange={event => setQ(event.target.value)}
-            placeholder="Name, research area, university"
+            placeholder="Name, department, research area, university"
             aria-label="Search professors"
           />
         </div>
@@ -123,46 +131,80 @@ function ProfessorIndex() {
         </button>
       </form>
 
+      <p className="data-note">
+        Faculty records are compiled from public university directories and academic
+        indexes. Verify titles, affiliations, and contact details with the institution.
+      </p>
+
       <div className="index-grid">
         <div className="index-main">
           <div className="list-head">
-            <span>Name / research areas</span>
+            <span>Faculty record / institution</span>
             <span>{items.length} shown</span>
           </div>
           <div className="record-list">
-            {items.length === 0 && <Empty>No professors match these filters.</Empty>}
-            {items.map((item: any) => (
-              <button
-                key={item.id}
-                className="record"
-                onClick={() => navigate(`${paths.professors}/${item.id}`)}
-              >
-                <span className="record-main">
-                  <span className="record-title">{item.name}</span>
-                  <span className="record-meta">
-                    {item.designation || 'Faculty'} · {item.university?.name}
-                  </span>
-                  <span className="chips">
-                    {chips(item.research_areas).slice(0, 3).map(area => (
-                      <span key={area} className="chip">
-                        {area}
+            {items.length === 0 && <Empty>No faculty records match these filters.</Empty>}
+            {items.map((item: any) => {
+              const match = matchFor(item.id)
+              const keywords = matchKeywords(match?.explanation)
+              const areas = chips(item.research_areas).slice(0, 4)
+              return (
+                <button
+                  key={item.id}
+                  className="record"
+                  onClick={() => navigate(`${paths.professors}/${item.id}`)}
+                >
+                  <span className="record-main">
+                    <span className="record-title">{item.name}</span>
+                    <span className="record-meta">
+                      {[
+                        item.designation || 'Faculty',
+                        item.department?.name,
+                        item.university?.name,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                    {areas.length > 0 && (
+                      <span className="focus-tags">
+                        {areas.map(area => (
+                          <span key={area} className="focus-tag">
+                            {area}
+                          </span>
+                        ))}
                       </span>
-                    ))}
+                    )}
+                    {match && (
+                      <span className="why-match">
+                        <span className="why-match-label">Why matched</span>
+                        <span>{keywords.length > 0 ? keywords.join(', ') : match.explanation}</span>
+                      </span>
+                    )}
                   </span>
-                </span>
-                {savedIds.has(item.id) && (
-                  <span className="record-aside" role="img" aria-label="Saved">
-                    <Bookmark size={15} aria-hidden="true" />
+                  <span className="record-aside">
+                    {match && (
+                      <span className="record-score-block">
+                        <span className="record-score">
+                          {Math.round((match.match_score || 0) * 100)}%
+                        </span>
+                        <span>fit</span>
+                      </span>
+                    )}
+                    {savedIds.has(item.id) && (
+                      <span role="img" aria-label="Saved">
+                        <Bookmark size={15} aria-hidden="true" />
+                      </span>
+                    )}
                   </span>
-                )}
-              </button>
-            ))}
+                </button>
+              )
+            })}
           </div>
         </div>
 
         <aside className="index-aside">
-          <Panel title="Saved professors" subtitle="Your shortlist">
-            {saved.length === 0 && <Empty>Save professors to keep a shortlist.</Empty>}
+          <Panel title="Shortlist" subtitle="Records you are reading closely">
+            {saved.length === 0 && <Empty>Save a professor to keep a shortlist.</Empty>}
             {saved.map((item: any) => (
               <div key={item.id} className="list-row">
                 <div>
@@ -182,7 +224,7 @@ function ProfessorIndex() {
                 <button
                   className="icon-button"
                   onClick={() => unsave(item.id)}
-                  aria-label={`Remove ${item.professor?.name} from saved professors`}
+                  aria-label={`Remove ${item.professor?.name} from shortlist`}
                 >
                   <Trash2 size={15} aria-hidden="true" />
                 </button>
@@ -190,10 +232,11 @@ function ProfessorIndex() {
             ))}
           </Panel>
 
-          <Panel title="How fit is read" subtitle="A short note on the score">
+          <Panel title="How matching is scored" subtitle="Method and limits">
             <p className="muted">
-              Fit combines your research profile, preferred countries, and the catalog record. A score is a
-              starting point for reading the department, not a verdict on your application.
+              Scores compare the research interests and skills extracted from your CV
+              with the catalog record, then weight your preferred countries. The score
+              orders reading; it is not an admission prediction.
             </p>
           </Panel>
         </aside>

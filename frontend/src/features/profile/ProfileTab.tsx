@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { BookOpen, Download, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
+import { BookOpen, Download, FileText, FlaskConical, Plus, ShieldCheck, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { PageHeader, Panel, Tag } from '../../components/ui'
 import { CV_FIELD_LABELS, cvFieldValues } from './cvFields'
@@ -126,6 +126,30 @@ export function ProfileTab() {
         ),
       )
       show(`Parsed ${created.original_filename}. Review the detected fields below.`)
+    } catch (e) {
+      err(e)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const uploadSample = async () => {
+    setUploading(true)
+    try {
+      const response = await fetch('/sample-cv.docx')
+      if (!response.ok) throw new Error('The sample CV could not be loaded.')
+      const blob = await response.blob()
+      const file = new File([blob], 'profmat-sample-cv.docx', {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      })
+      const created = await uploadCv(token, file, 'Sample CV')
+      setSelectedCvId(created.id)
+      setApplySelection(
+        Object.fromEntries(
+          Object.keys(cvFieldValues(created.parsed_data)).map((key) => [key, true]),
+        ),
+      )
+      show('Sample CV parsed. Review the detected fields below before applying.')
     } catch (e) {
       err(e)
     } finally {
@@ -539,25 +563,48 @@ export function ProfileTab() {
 
       <Panel
         title="CV upload & parsing"
-        subtitle="Upload a PDF, DOCX, or TXT — PROFMAT extracts education, skills, scores, and publications."
+        subtitle="Upload a CV to extract a research profile you can review before applying it."
       >
-        <form onSubmit={addCv} className="upload-row">
-          <label className="file-drop">
-            <Upload size={18} />
-            <span>{fileName || 'Choose a PDF, DOCX, or TXT file'}</span>
-            <input
-              name="file"
-              type="file"
-              accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-              required
-              onChange={(event) => setFileName(event.currentTarget.files?.[0]?.name || '')}
-            />
-          </label>
-          <input name="version" placeholder="Version (optional)" style={{ width: 170 }} />
-          <button className="primary-button" disabled={uploading}>
-            <Upload size={18} /> {uploading ? 'Parsing…' : 'Upload & parse'}
-          </button>
-        </form>
+        <div className="cv-upload">
+          <form onSubmit={addCv} className="cv-dropzone">
+            <label className="file-drop">
+              <span className="cv-drop-icon">
+                <FileText size={18} aria-hidden="true" />
+              </span>
+              <span className="cv-drop-copy">
+                <strong>{fileName || 'Choose a CV file'}</strong>
+                <span>PDF or DOCX preferred · TXT accepted · up to 10 MB</span>
+              </span>
+              <input
+                name="file"
+                type="file"
+                accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                required
+                onChange={(event) => setFileName(event.currentTarget.files?.[0]?.name || '')}
+              />
+            </label>
+            <p className="cv-extract">
+              <strong>Extracts:</strong> education, research interests, publications,
+              methodology and research experience, skills, and test scores. You choose which
+              fields to apply to your profile.
+            </p>
+            <div className="upload-row">
+              <input name="version" placeholder="Version (optional)" style={{ flex: '1 1 150px' }} />
+              <button className="primary-button" disabled={uploading}>
+                <Upload size={16} aria-hidden="true" /> {uploading ? 'Parsing…' : 'Upload & parse'}
+              </button>
+              <button type="button" className="secondary-button" onClick={uploadSample} disabled={uploading}>
+                <FlaskConical size={15} aria-hidden="true" /> Try with a sample CV
+              </button>
+            </div>
+          </form>
+          <p className="cv-privacy">
+            <ShieldCheck size={14} aria-hidden="true" />
+            Your CV is stored in your account and used only to extract this profile and compute
+            matches. It is never shared with universities or third parties, and you can delete it
+            at any time.
+          </p>
+        </div>
 
         {cvs.length === 0 && (
           <p className="muted">No CVs yet. Upload one to prefill your profile.</p>
@@ -655,9 +702,9 @@ export function ProfileTab() {
               {(selectedCv.parsed_data.test_scores || []).length > 0 && (
                 <div className="cv-section">
                   <h4>Test scores</h4>
-                  <div className="chips">
+                  <div className="focus-tags">
                     {(selectedCv.parsed_data.test_scores || []).map((item: any, index: number) => (
-                      <span key={`${item.test_type}-${index}`} className="chip">
+                      <span key={`${item.test_type}-${index}`} className="focus-tag">
                         {item.test_type} {item.score}
                       </span>
                     ))}
@@ -667,9 +714,9 @@ export function ProfileTab() {
               {(selectedCv.parsed_data.skills || []).length > 0 && (
                 <div className="cv-section">
                   <h4>Skills</h4>
-                  <div className="chips">
+                  <div className="focus-tags">
                     {(selectedCv.parsed_data.skills || []).map((skill: string) => (
-                      <span key={skill} className="chip">
+                      <span key={skill} className="focus-tag">
                         {skill}
                       </span>
                     ))}

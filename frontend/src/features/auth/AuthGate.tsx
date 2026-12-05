@@ -220,8 +220,8 @@ export default function AuthGate() {
         </ol>
 
         <div className="auth-aside-foot">
-          <span>Where is my supervisor</span>
-          <span aria-hidden="true">Index / 01</span>
+          <span>Sources · university directories</span>
+          <span>Verify at the institution</span>
         </div>
       </aside>
 
@@ -235,7 +235,7 @@ export default function AuthGate() {
             <h2>{mode === 'login' ? 'Open your desk' : 'Start a new dossier'}</h2>
             <p>
               {mode === 'login'
-                ? 'Sign in to continue with your catalogue, applications, and notes.'
+                ? 'Sign in to continue with your faculty index, applications, and notes.'
                 : 'Create an account to keep your reading and applications together.'}
             </p>
           </header>

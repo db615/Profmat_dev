@@ -204,6 +204,15 @@ export default function ProfmatApp({ onLogout }: { onLogout: () => void }) {
             )}
             <Route path="*" element={<MissingRoute onHome={() => go('dashboard')} />} />
           </Routes>
+
+          <footer className="app-footer">
+            <p>
+              Faculty and institutional records are compiled from public university directories
+              and academic indexes. Verify titles, affiliations, deadlines, and funding with the
+              institution.
+            </p>
+            <p>PROFMAT · Graduate application desk</p>
+          </footer>
         </main>
       </div>
     </div>
